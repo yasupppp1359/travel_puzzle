@@ -1126,5 +1126,71 @@ body {
   0%, 100% { transform: rotate(-3deg) scale(1); }
   50% { transform: rotate(3deg) scale(1.04); }
 }
+/* パズル説明書（初心者向け図解カード）デザイン */
+.guide-section {
+  background: #FFF;
+  border: 1.5px solid #E0D6C5;
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.55;
+  font-size: 0.84rem;
+  color: #3B332B;
+}
+
+.guide-badge {
+  display: inline-block;
+  background: #6F8F72;
+  color: #FFF;
+  font-size: 0.72rem;
+  font-weight: bold;
+  padding: 2px 9px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+
+.guide-badge.tip {
+  background: #E68A2E;
+}
+
+.guide-example-box {
+  background: #F9F5EB;
+  border: 1.5px dashed #D99B52;
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+}
+
+.guide-mini-grid {
+  display: inline-grid;
+  gap: 2px;
+  background: #4A4238;
+  border: 2px solid #4A4238;
+  margin: 6px 0;
+  font-weight: bold;
+  font-size: 0.8rem;
+}
+
+.guide-mini-cell {
+  background: #FFF;
+  padding: 4px 8px;
+  text-align: center;
+  min-width: 28px;
+}
+
+.guide-mini-cell.fill {
+  background: #5C7A67;
+  color: #FFF;
+}
+
+.guide-mini-cell.hint {
+  background: #EFE6D5;
+  color: #4A4238;
+}
+/* 12×12以上でもヒント数字がはみ出さない微調整 */
+.pic-hint {
+  font-size: 0.62rem;
+  line-height: 1.02;
+}
 
 

@@ -236,9 +236,11 @@ function updateFreeScreen() {
   document.getElementById("free-lv-sort").textContent = `Lv.${sLv}`;
   document.getElementById("free-desc-sort").textContent = `${isSortBoss ? "【★10問目・特別難問】" : "【無心ステージ】"} ドリンク${colors}色（10問ごとに色数UP！）`;
 
-  const pLv = saveData.freePicLv || 1;
+    const pLv = saveData.freePicLv || 1;
+  const pSize = (pLv >= 20 || pLv % 10 === 0) ? 12 : 8;
   document.getElementById("free-lv-pic").textContent = `Lv.${pLv}`;
-  document.getElementById("free-desc-pic").textContent = `${pLv % 10 === 0 ? "【★10問目・特別ステージ】" : "【無心アート】"} 8×8ドット絵ロジック`;
+  document.getElementById("free-desc-pic").textContent = `${pLv % 10 === 0 ? "【★10問目・特別難問】" : "【無心アート】"} ${pSize}×${pSize}ドット絵ロジック`;
+
 
     const kLv = saveData.freeKakLv || 1;
   document.getElementById("free-lv-kak").textContent = `Lv.${kLv}`;
@@ -311,13 +313,15 @@ function startSpotPuzzle() {
     document.getElementById("puzzle-rule-text").textContent = `ボトルをタップして同じ色のドリンク（${colors}色）を1本にまとめよう！`;
     ColorSortEngine.generate(colors, () => onPuzzleClear());
     ColorSortEngine.render(document.getElementById("sort-board"));
-  } else if (spot.puzzleType === "picross") {
-    const size = lv >= 8 ? 10 : 8;
+    } else if (spot.puzzleType === "picross") {
+    const size = lv >= 8 ? 12 : 8;
+    const isRandom = (lv >= 5 && lv <= 7) || lv >= 10;
     switchPuzzleUI("picross");
     document.getElementById("puzzle-title").textContent = `🎨 ピクロス（Lv.${lv} / ${size}×${size}）`;
-    document.getElementById("puzzle-rule-text").textContent = "数字の数だけ連続してマスを塗ろう！";
-    PicrossEngine.generate((artName) => onPuzzleClear(artName), lv >= 5, size);
+    document.getElementById("puzzle-rule-text").textContent = "数字の数だけ連続してマスを塗ろう！（理詰め確定問題）";
+    PicrossEngine.generate((artName) => onPuzzleClear(artName), isRandom, size);
     PicrossEngine.render(document.getElementById("pic-board"));
+
     } else if (spot.puzzleType === "kakuro") {
     const size = lv >= 5 ? 6 : 4;
     switchPuzzleUI("kakuro");
@@ -380,13 +384,14 @@ function startFreePicross() {
   currentPlayMode = "free_pic";
   const lv = saveData.freePicLv || 1;
   const isBoss = (lv % 10 === 0);
-  const size = isBoss ? 10 : 8;
+  const size = (lv >= 20 || isBoss) ? 12 : 8;
   switchPuzzleUI("picross");
   document.getElementById("puzzle-title").textContent = `🎨 ${isBoss ? "★特別難問 " : ""}ピクロス Lv.${lv}（${size}×${size}）`;
   document.getElementById("puzzle-rule-text").textContent = "数字の数だけ連続してマスを塗ろう！（理詰め確定問題）";
-  PicrossEngine.generate((artName) => onPuzzleClear(artName), true, size);
+  PicrossEngine.generate((artName) => onPuzzleClear(artName), !isBoss, size);
   PicrossEngine.render(document.getElementById("pic-board"));
 }
+
 
 function startFreeKakuro() {
   currentPlayMode = "free_kak";
@@ -1247,5 +1252,129 @@ function closeSpotGetModal() {
     pendingHorsePopupsAfterSpot = [];
     queueHorseGetPopups(list);
   }
+}
+// ==========================================
+// 📖 初心者向けパズル解き方説明書（全6種）
+// ==========================================
+const PUZZLE_GUIDES = {
+  calc: {
+    title: "🧠 カルクドク（計算パズル）",
+    rule: "① 縦・横のどの列にも「1〜4（盤面サイズ分）」が1つずつ入ります。<br>② 太枠の左上の「数字と記号（＋・－・×・÷）」になるように数字を入れます（同じ枠内なら同じ数字が重複してもOK）。",
+    steps: [
+      "<strong>ステップ1：1マスだけの枠を即埋め！</strong><br>記号なしの数字（例：<code>3</code>）だけの1マス枠は、その数字がそのまま入ります。",
+      "<strong>ステップ2：組み合わせが1通りしかない枠を探す</strong><br>例（4×4盤面）：2マスで <code>7+</code> なら <strong>「3 と 4」</strong>、<code>12×</code> も <strong>「3 と 4」</strong> のペアに確定します。",
+      "<strong>ステップ3：残りのマスを消去法で決める</strong><br>ある横列に「3 と 4」のペアが確定したら、同じ列の他のマスには「1 と 2」しか入りません！"
+    ],
+    exampleHtml: `
+      <strong>💡 具体例（4×4盤面の場合）：</strong><br>
+      横1列に <code>[ 7+ (2マス) ]</code> と <code>[ 3+ (2マス) ]</code> がある場合…<br>
+      ・<code>7+</code> は <strong>{3, 4}</strong> のペアに確定！<br>
+      ・<code>3+</code> は <strong>{1, 2}</strong> のペアに確定！<br>
+      あとは縦の列のヒントと照らし合わせるだけで順番が決まります。
+    `
+  },
+  kakuro: {
+    title: "🔢 ミニ・カックロ（足し算クロス）",
+    rule: "① 斜線の<strong>右上＝右へ続くマスの合計</strong>、<strong>左下＝下へ続くマスの合計</strong>になるよう <code>1〜9</code> を入れます。<br>② <strong>同じ列（1つの合計の中）に同じ数字は使えません</strong>（例：4を「2+2」にするのはNG）。",
+    steps: [
+      "<strong>ステップ1：「合計が極端に小さい・大きい場所」を狙う！</strong><br>組み合わせが1通りしかない場所が必ず突破口になります。",
+      "<strong>ステップ2：縦と横の「共通する数字」を見つける</strong><br>縦の候補と横の候補で1つだけ重なる数字があれば、その交点は確定です！"
+    ],
+    exampleHtml: `
+      <strong>💡 覚えておくと超ラクな「1通りだけの組み合わせ」：</strong><br>
+      ・2マスで合計 <strong>3</strong> ＝ <code>1 + 2</code> だけ！<br>
+      ・2マスで合計 <strong>4</strong> ＝ <code>1 + 3</code> だけ！（2+2は重複NG）<br>
+      ・2マスで合計 <strong>16</strong> ＝ <code>7 + 9</code> だけ！<br>
+      ・2マスで合計 <strong>17</strong> ＝ <code>8 + 9</code> だけ！<br>
+      ・3マスで合計 <strong>6</strong> ＝ <code>1 + 2 + 3</code> だけ！<br>
+      ・3マスで合計 <strong>7</strong> ＝ <code>1 + 2 + 4</code> だけ！
+    `
+  },
+  picross: {
+    title: "🎨 ピクロス（お絵かきロジック）",
+    rule: "① 上と左の数字の数だけ、連続してマスを塗ります。<br>② 数字が2つ以上あるとき（例：<code>2 3</code>）は、<strong>間に1マス以上の空白（×）</strong>が入ります。",
+    steps: [
+      "<strong>ステップ1：数字が大きい列から塗る（重ね塗りテクニック）</strong><br>たとえば8×8盤面でヒントが <code>6</code> なら、左端に詰めて塗っても右端に詰めて塗っても<strong>真ん中の4マスは必ず重なる</strong>ので確定で塗れます！",
+      "<strong>ステップ2：塗らないマスには「×メモ」をつける</strong><br>ヒントの色が<strong>緑色</strong>に変わったらその列は完成！残りの空白に <code>×</code> を入れると、交差する列が一気に解きやすくなります。"
+    ],
+    exampleHtml: `
+      <strong>💡 8×8盤面でヒントが「6」のときの確定マス：</strong>
+      <div class="guide-mini-grid" style="grid-template-columns: repeat(8, 1fr);">
+        <div class="guide-mini-cell">・</div><div class="guide-mini-cell">・</div>
+        <div class="guide-mini-cell fill">■</div><div class="guide-mini-cell fill">■</div>
+        <div class="guide-mini-cell fill">■</div><div class="guide-mini-cell fill">■</div>
+        <div class="guide-mini-cell">・</div><div class="guide-mini-cell">・</div>
+      </div><br>
+      ※左右どちらに寄っても真ん中4マスは絶対に塗られます！
+    `
+  },
+  sudoku: {
+    title: "💠 ミニ数独（ナンプレ）",
+    rule: "① <strong>縦の列</strong>、<strong>横の列</strong>、<strong>太枠のブロック</strong>のすべてに、<code>1〜6</code>（または <code>1〜9</code>）の数字が重複なく1つずつ入ります。",
+    steps: [
+      "<strong>ステップ1：すでにたくさん盤面に出ている数字に注目！</strong><br>たとえば「3」がすでに3〜4個出ているなら、残りのブロックのどこに「3」が入るか消去法で探します。",
+      "<strong>ステップ2：空きマスが1〜2個しかない列・ブロックを埋める</strong><br>あと1マスしか空いていない列は、使われていない最後の数字がそのまま入ります。"
+    ],
+    exampleHtml: `
+      <strong>💡 消去法のイメージ：</strong><br>
+      狙ったブロックの「上の横列」と「左の縦列」にすでに <code>5</code> がある場合、その列と交差するマスには <code>5</code> が入らないため、残った1マスが <strong>5</strong> に確定します！
+    `
+  },
+  sort: {
+    title: "🍹 カラーソート（ドリンク並べ替え）",
+    rule: "① ボトルをタップして選び、別のボトルをタップして上のドリンクを移します。<br>② 移せるのは<strong>「一番上の色と同じ色の上」</strong>か<strong>「空のボトル」</strong>だけです。",
+    steps: [
+      "<strong>ステップ1：まず「空のボトルを1本つくる」ことを最優先！</strong><br>一番少ない色や、上に別の色が乗っていないボトルから空ボトルへ移して、作業スペースを空けましょう。",
+      "<strong>ステップ2：同じ色はなるべく1本にまとめながら進める</strong><br>中途半端に2本のボトルへ分散させないのがクリアの近道です。詰まったら「最初からやり直す」で何度でも挑戦できます！"
+    ],
+    exampleHtml: `
+      <strong>💡 コツのまとめ：</strong><br>
+      空ボトルが2本ある状態は一番自由に動かせるチャンス！1本を「一時置き場」、もう1本を「完成用ボトル」にするとスッキリ揃います。
+    `
+  },
+  kanji: {
+    title: "🀄 熟語クロス（漢字パズル）",
+    rule: "① 空白マスをタップして選び、下の候補ボタンから漢字を入れて、縦と横の二〜四字熟語をすべて完成させます。",
+    steps: [
+      "<strong>ステップ1：1文字だけ空いている熟語から埋める</strong><br>例：<code>一 [ ] 一 会</code> なら「期」がすぐに入ります。",
+      "<strong>ステップ2：交差した文字をヒントに隣の熟語を推理！</strong><br>1つ熟語が埋まると、縦（または横）に交差する別の熟語の頭文字や末尾が見えてくるので連鎖的に解けます。"
+    ],
+    exampleHtml: `
+      <strong>💡 迷ったときは：</strong><br>
+      下の候補漢字を1つずつ当てはめて、自然で美しい四字熟語・三字熟語になるか声に出して読んでみるとひらめきやすいですよ♪
+    `
+  }
+};
+
+function openPuzzleGuide(type = null) {
+  if (typeof SoundEngine !== "undefined") SoundEngine.playPop();
+  const targetType = type || currentActivePuzzleType || "calc";
+  renderPuzzleGuide(targetType);
+  document.getElementById("modal-guide").classList.remove("hidden");
+}
+
+function renderPuzzleGuide(type) {
+  const data = PUZZLE_GUIDES[type] || PUZZLE_GUIDES.calc;
+  document.querySelectorAll("#guide-tabs .dex-tab-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.type === type);
+  });
+
+  const box = document.getElementById("guide-content");
+  box.innerHTML = `
+    <div class="guide-section">
+      <h4 style="font-size:1.05rem; margin-bottom:8px; color:#3B332B;">${data.title}</h4>
+      <span class="guide-badge">基本ルール</span>
+      <p style="margin-bottom:10px;">${data.rule}</p>
+
+      <span class="guide-badge tip">初心者でも解ける！論理ステップ</span>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        ${data.steps.map(s => `<div style="background:#FAF8F5; padding:8px 10px; border-radius:8px; border-left:3px solid #E68A2E;">${s}</div>`).join("")}
+      </div>
+
+      <div class="guide-example-box">
+        ${data.exampleHtml}
+      </div>
+    </div>
+  `;
 }
 

@@ -114,12 +114,16 @@
     </main>
     
 
-        <!-- フリーパズル選択画面 -->
+            <!-- フリーパズル選択画面 -->
     <section class="free-screen hidden" id="free-view">
       <div class="puzzle-header">
-        <span>🧩 フリーパズル（無限レベル）</span>
-        <button class="small-btn" onclick="goScreen('home')">🏠 ホーム</button>
+        <span>🧩 フリーパズル</span>
+        <div style="display:flex; gap:6px;">
+          <button class="small-btn" style="background:#FFE8A3; color:#4A3F35;" onclick="openPuzzleGuide('calc')">❓ 解き方図鑑</button>
+          <button class="small-btn" onclick="goScreen('home')">🏠 ホーム</button>
+        </div>
       </div>
+
       <p class="puzzle-rule">クリアするたびにレベルが上がり、盤面がステップアップします（Lv.999+対応）。</p>
 
       <div class="list-container">
@@ -191,15 +195,17 @@
 
 
 
-    <!-- パズルプレイ画面（挑戦中のみ表示） -->
+        <!-- パズルプレイ画面（挑戦中のみ表示） -->
     <section class="puzzle-overlay hidden" id="puzzle-view">
-            <div class="puzzle-header">
-        <span id="puzzle-title">🧠 カルクドク</span>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <span class="badge money" style="background:#4A4238; font-size:0.75rem;">💰<span id="puzzle-miles">0</span></span>
+      <div class="puzzle-header">
+        <span id="puzzle-title" style="font-size:0.95rem;">🧠 カルクドク</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <span class="badge money" style="background:#4A4238; font-size:0.72rem;">💰<span id="puzzle-miles">0</span></span>
+          <button class="small-btn" style="background:#FFE8A3; color:#4A3F35;" onclick="openPuzzleGuide()">❓ 解き方</button>
           <button class="small-btn" onclick="quitPuzzle()">やめる</button>
         </div>
       </div>
+
       <!-- お助けアイテムバー（全パズル共通） -->
       <div class="help-bar">
         <button class="help-btn" id="btn-help-hint" onclick="usePuzzleHint()">💡 1マス正解 (150💰)</button>
@@ -442,6 +448,30 @@
   <script src="puzzle_kanji.js"></script>
 
   <script src="app.js"></script>
+      <!-- モーダル⑨：初心者向けパズル解き方説明書 -->
+    <div class="modal-backdrop hidden" id="modal-guide" style="z-index: 60;">
+      <div class="modal-card" style="height: 85vh;">
+        <div class="modal-head">
+          <h3>📖 パズルの解き方＆コツ</h3>
+          <button class="small-btn" onclick="closeModal('modal-guide')">閉じる</button>
+        </div>
+        <p class="modal-sub">すべて「勘（仮置き）」を使わず、理詰めで必ず1通りに解けます！</p>
+
+        <!-- 6種類の切り替えタブ -->
+        <div class="dex-region-tabs" id="guide-tabs">
+          <button class="dex-tab-btn" data-type="calc" onclick="renderPuzzleGuide('calc')">🧠 カルクドク</button>
+          <button class="dex-tab-btn" data-type="kakuro" onclick="renderPuzzleGuide('kakuro')">🔢 カックロ</button>
+          <button class="dex-tab-btn" data-type="picross" onclick="renderPuzzleGuide('picross')">🎨 ピクロス</button>
+          <button class="dex-tab-btn" data-type="sudoku" onclick="renderPuzzleGuide('sudoku')">💠 ミニ数独</button>
+          <button class="dex-tab-btn" data-type="sort" onclick="renderPuzzleGuide('sort')">🍹 カラーソート</button>
+          <button class="dex-tab-btn" data-type="kanji" onclick="renderPuzzleGuide('kanji')">🀄 熟語クロス</button>
+        </div>
+
+        <!-- 解説＆図解カード表示エリア -->
+        <div class="list-container" id="guide-content" style="margin-top: 8px; padding-right: 2px;"></div>
+      </div>
+    </div>
+
 
 </body>
 </html>
