@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>旅するパズル手帳</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="game-screen" id="main-bg">
+            <!-- 起動時：タイトル＆ホーム画面 -->
+    <section class="home-screen" id="home-view">
+      <div class="home-header">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <button class="small-btn" style="font-size:0.7rem; padding:3px 8px;" onclick="openModal('modal-backup')">💾 引継ぎ</button>
+          <span class="home-sub">✨ 大人の癒やし脳トレ＆トラベル ✨</span>
+          <button class="small-btn" id="btn-se-toggle" style="font-size:0.7rem; padding:3px 8px;" onclick="SoundEngine.toggle()">🔊 音ON</button>
+        </div>
+        <h1 class="home-title">旅するパズル手帳</h1>
+        <div class="home-stats">
+          <span>🚩 踏破：<strong id="home-progress">0/0</strong></span>
+          <span class="stat-div">|</span>
+          <span>💰 <strong id="home-miles">0</strong> マイル</span>
+        </div>
+      </div>
+
+
+      <div class="home-visual">
+        <div class="home-mascot-frame">
+          <img src="images/home_main.png" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span style="display:none; font-size:3.5rem;">🐦🧳</span>
+        </div>
+        <div class="home-msg-box">
+          <span class="msg-bird">🐦</span>
+          <p class="home-msg">今日はどこへ出かけようか？気分に合わせて選んでね♪</p>
+        </div>
+      </div>
+
+      <div class="home-menu">
+        <button class="home-btn primary main-travel-btn" onclick="goScreen('novel')">
+          <span class="h-icon">🗺️</span>
+          <div>
+            <strong>旅行をする（つづきから）</strong>
+            <small id="home-last-spot">前回の続きから出発</small>
+          </div>
+          <span class="btn-arrow">▶</span>
+        </button>
+
+        <button class="home-btn secondary" onclick="goScreen('free')">
+          <span class="h-icon">🧩</span>
+          <div><strong>フリーパズル</strong><small>Lv.1〜999+ マイル稼ぎ＆脳トレ</small></div>
+        </button>
+
+                <div class="home-sub-grid">
+          <button class="home-btn shop-btn compact" onclick="openModal('modal-horse')">
+            <span class="h-icon">🐎</span>
+            <div><strong>名馬ぬいぐるみ</strong><small id="home-horse-count">収集数：0/50 頭</small></div>
+          </button>
+          <button class="home-btn outline compact" onclick="openModal('modal-dex')">
+            <span class="h-icon">📖</span>
+            <div><strong>思い出図鑑</strong><small>名所・世界遺産</small></div>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- 上部ステータスバー（旅行画面用） -->
+    <header class="top-bar hidden" id="novel-topbar">
+      <button class="icon-btn home-back" onclick="goScreen('home')">🏠</button>
+      <div class="badge location" id="ui-spot-name">京都・嵐山</div>
+      <div class="badge money">💰 <span id="ui-miles">0</span></div>
+      <button class="icon-btn" onclick="openModal('modal-dex')">📖 図鑑</button>
+    </header>
+
+        <!-- アドベンチャー画面（ノベル風） -->
+    <main class="novel-area" id="novel-view">
+            <!-- 立ち絵エリア（画像があれば表示、なければ絵文字を表示） -->
+      <div class="character-stage">
+        <div class="char-box" id="npc-sprite">
+          <img id="npc-img" src="" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span class="char-emoji" id="npc-emoji" style="display:none;">👘</span>
+        </div>
+        <div class="char-box partner" onclick="talkWithPartner()" title="タップで豆トリビアを聞く">
+          <span class="partner-bubble">💬</span>
+          <img src="images/char_partner.png" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span class="char-emoji" style="display:none;">🐦</span>
+        </div>
+      </div>
+
+
+      <!-- 中央：行動選択肢ボタン（スクショ風の横長ボタン） -->
+      <div class="choice-menu" id="choice-menu">
+        <button class="choice-btn" onclick="startSpotPuzzle()">
+          <span>🧩 謎を解く（<span id="btn-puzzle-type">カルクドク</span>）</span>
+          <span class="star-tag" id="ui-spot-stars">未クリア</span>
+        </button>
+        <button class="choice-btn" onclick="showSpotTrivia()">
+          <span>📜 この土地の歴史・名産を見る</span>
+        </button>
+        <button class="choice-btn" onclick="openModal('modal-map')">
+          <span>🚃 別のスポット・都道府県へ移動</span>
+        </button>
+      </div>
+
+      <!-- 下部：会話ウィンドウ -->
+      <div class="dialog-box">
+        <div class="speaker-tag" id="ui-speaker">茶屋の女将さん</div>
+        <div class="dialog-text" id="ui-dialog">
+          ようこそ京都へ！竹林の奥にある秘密のレシピ、暗号になっていてね…。解いてくれたら美味しい抹茶と歴史のお話をしてあげるよ。
+        </div>
+      </div>
+    </main>
+    
+
+        <!-- フリーパズル選択画面 -->
+    <section class="free-screen hidden" id="free-view">
+      <div class="puzzle-header">
+        <span>🧩 フリーパズル（無限レベル）</span>
+        <button class="small-btn" onclick="goScreen('home')">🏠 ホーム</button>
+      </div>
+      <p class="puzzle-rule">クリアするたびにレベルが上がり、盤面がステップアップします（Lv.999+対応）。</p>
+
+      <div class="list-container">
+        <div class="list-item">
+          <div class="list-item-header">
+            <span>🧠 カルクドク（四則演算）</span>
+            <span class="lv-pill" id="free-lv-calc">Lv.1</span>
+          </div>
+          <p id="free-desc-calc">現在サイズ：4×4（Lv.11で5×5、Lv.31で6×6に進化）</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center;" onclick="startFreeCalcudoku()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+
+                <div class="list-item">
+          <div class="list-item-header">
+            <span>🍹 カラーソート（無心・癒やし）</span>
+            <span class="lv-pill" id="free-lv-sort">Lv.1</span>
+          </div>
+          <p id="free-desc-sort">ご当地ドリンクの色を揃えるパズル（10問ごとに色数UP）</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center; background:#D98A7C;" onclick="startFreeColorSort()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+                <div class="list-item">
+          <div class="list-item-header">
+            <span>🎨 ピクロス（お絵かきロジック）</span>
+            <span class="lv-pill" id="free-lv-pic">Lv.1</span>
+          </div>
+          <p id="free-desc-pic">数字をヒントにマスを塗るとご当地ドット絵が完成！</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center; background:#7B96B8;" onclick="startFreePicross()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+                <div class="list-item">
+          <div class="list-item-header">
+            <span>🔢 ミニ・カックロ（王道サムクロス）</span>
+            <span class="lv-pill" id="free-lv-kak">Lv.1</span>
+          </div>
+          <p id="free-desc-kak">理詰めで解ける良問だけを出題！（1〜9の重複なし足し算）</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center; background:#8A6D46;" onclick="startFreeKakuro()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+
+                <div class="list-item">
+          <div class="list-item-header">
+            <span>💠 ミニ数独（ナンプレ）</span>
+            <span class="lv-pill" id="free-lv-sud">Lv.1</span>
+          </div>
+          <p id="free-desc-sud">縦・横・太枠ブロックに数字を1つずつ入れよう！</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center; background:#6A859E;" onclick="startFreeSudoku()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+
+        <div class="list-item">
+          <div class="list-item-header">
+            <span>🀄 漢字クロス＆難読（漢検2級〜1級）</span>
+            <span class="lv-pill" id="free-lv-kan">Lv.1</span>
+          </div>
+          <p id="free-desc-kan">四字熟語クロスと難読漢字の読みが交互に出題！</p>
+          <button class="choice-btn" style="margin-top:8px; justify-content:center; background:#9B5B4A;" onclick="startFreeKanji()">
+            続きのレベルから挑戦する
+          </button>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- パズルプレイ画面（挑戦中のみ表示） -->
+    <section class="puzzle-overlay hidden" id="puzzle-view">
+            <div class="puzzle-header">
+        <span id="puzzle-title">🧠 カルクドク</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="badge money" style="background:#4A4238; font-size:0.75rem;">💰<span id="puzzle-miles">0</span></span>
+          <button class="small-btn" onclick="quitPuzzle()">やめる</button>
+        </div>
+      </div>
+      <!-- お助けアイテムバー（全パズル共通） -->
+      <div class="help-bar">
+        <button class="help-btn" id="btn-help-hint" onclick="usePuzzleHint()">💡 1マス正解 (150💰)</button>
+        <button class="help-btn" id="btn-help-shuffle" onclick="usePuzzleShuffle()">🔄 問題チェンジ (50💰)</button>
+      </div>
+      <p class="puzzle-rule" id="puzzle-rule-text">ルール説明</p>
+
+      
+      <!-- パズル盤面 -->
+      <div class="calc-board" id="calc-board"></div>
+
+            <!-- 数字入力パッド（カルクドク用） -->
+      <div class="numpad" id="calc-numpad"></div>
+
+            <!-- カラーソート盤面＆やり直しボタン（カラーソート用） -->
+      <div class="sort-board hidden" id="sort-board"></div>
+      <div class="sort-controls hidden" id="sort-controls">
+        <button class="num-btn clear" style="width:100%;" onclick="resetColorSort()">🔄 最初からやり直す</button>
+      </div>
+
+      <!-- ピクロス盤面＆操作切り替えボタン（ピクロス用） -->
+      <div class="pic-board hidden" id="pic-board"></div>
+      <div class="pic-controls hidden" id="pic-controls">
+        <button class="num-btn" id="btn-pic-fill" onclick="setPicrossMode(1)">■ 塗る</button>
+        <button class="num-btn clear" id="btn-pic-cross" onclick="setPicrossMode(2)">× バツ印</button>
+      </div>
+            <!-- カックロ盤面＆1〜9数字パッド（カックロ用） -->
+      <div class="kak-board hidden" id="kak-board"></div>
+      <div class="kak-numpad hidden" id="kak-numpad">
+        <button class="num-btn" onclick="inputKakuro(1)">1</button>
+        <button class="num-btn" onclick="inputKakuro(2)">2</button>
+        <button class="num-btn" onclick="inputKakuro(3)">3</button>
+        <button class="num-btn" onclick="inputKakuro(4)">4</button>
+        <button class="num-btn" onclick="inputKakuro(5)">5</button>
+        <button class="num-btn" onclick="inputKakuro(6)">6</button>
+        <button class="num-btn" onclick="inputKakuro(7)">7</button>
+        <button class="num-btn" onclick="inputKakuro(8)">8</button>
+        <button class="num-btn" onclick="inputKakuro(9)">9</button>
+        <button class="num-btn clear" onclick="inputKakuro(0)">消す</button>
+      </div>
+
+                        <!-- クリア後の盤面確認＆優しい完了バナー（全パズル共通） -->
+      <div class="clear-banner hidden" id="puzzle-clear-banner">
+        <div class="clear-banner-text" id="clear-banner-msg">✨ 完成しました！</div>
+        <div style="display:flex; gap:8px;">
+          <button class="choice-btn hidden" id="btn-clear-next-free" style="flex:1.3; justify-content:center; background:#D96B27;" onclick="finishAndClosePuzzle(true)">
+            ▶️ 次のレベルへ
+          </button>
+          <button class="choice-btn" id="btn-clear-finish" style="flex:1; justify-content:center; background:#6F8F72;" onclick="finishAndClosePuzzle(false)">
+            完了して次へ進む
+          </button>
+        </div>
+      </div>
+
+
+
+    </section>
+
+
+
+
+
+        <!-- モーダル①：日本地図＆海外マップ選択 -->
+    <div class="modal-backdrop hidden" id="modal-map">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>🗺️ 旅先を地図から選ぶ</h3>
+          <button class="small-btn" onclick="closeModal('modal-map')">閉じる</button>
+        </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <p class="modal-sub" id="map-guide-msg" style="margin:0;">地方をタップして選択</p>
+          <label style="font-size:0.76rem; font-weight:bold; color:#D96B27; cursor:pointer; display:flex; align-items:center; gap:4px;">
+            <input type="checkbox" id="chk-unvisited-only" onchange="renderPrefList()"> 未制覇のみ表示
+          </label>
+        </div>
+        
+        <!-- 日本地図風の地方グリッド -->
+
+        <div class="japan-map-grid" id="japan-map-grid"></div>
+        
+        <!-- 選んだ地方内の都道府県リスト -->
+        <div class="list-container" id="pref-list" style="margin-top: 10px;"></div>
+      </div>
+    </div>
+
+
+            <!-- モーダル②：都道府県別トラベル図鑑 -->
+    <div class="modal-backdrop hidden" id="modal-dex">
+      <div class="modal-card" style="height: 85vh;">
+                <div class="modal-head">
+          <h3>📖 都道府県別トラベル図鑑</h3>
+          <button class="small-btn" onclick="closeModal('modal-dex')">閉じる</button>
+        </div>
+        <p class="modal-sub" id="dex-progress-text">入手済みをタップで詳細・解説 ／ 未踏破をタップでその場所へ出発！</p>
+
+        
+        <!-- 地方切り替えタブ（これが501行目で探している要素です） -->
+        <div class="dex-region-tabs" id="dex-region-tabs"></div>
+
+        <!-- 都道府県ごとのコンパクト一覧 -->
+        <div class="list-container" id="dex-list" style="margin-top: 8px;"></div>
+      </div>
+    </div>
+
+
+    <!-- モーダル③：図鑑の詳細拡大画面（大きな画像＋解説文） -->
+    <div class="modal-backdrop hidden" id="modal-dex-detail" style="z-index: 40;">
+      <div class="modal-card detail-card">
+        <div class="modal-head">
+          <span class="badge location" id="detail-pref" style="background:#4A4238;">京都府</span>
+          <button class="small-btn" onclick="closeModal('modal-dex-detail')">一覧へ戻る</button>
+        </div>
+        <div class="detail-img-box" id="detail-img-box"></div>
+        <h3 class="detail-title" id="detail-title">名所タイトル</h3>
+        <div class="detail-trivia" id="detail-trivia">ここに詳しい歴史や名所の解説が入ります。</div>
+                <button class="choice-btn" id="btn-revisit-spot" style="margin-top:10px; justify-content:center; background:#6F8F72;">
+          ✈️ この場所へ移動して挑戦する
+        </button>
+
+      </div>
+    </div>
+        <!-- モーダル④：名馬ぬいぐるみ館（全50頭コレクション＆ショップ） -->
+    <div class="modal-backdrop hidden" id="modal-horse">
+      <div class="modal-card" style="height: 86vh;">
+        <div class="modal-head">
+          <h3>🐎 名馬ぬいぐるみ館</h3>
+          <button class="small-btn" onclick="closeModal('modal-horse')">閉じる</button>
+        </div>
+        <p class="modal-sub" id="horse-progress-text">収集：0/50頭 ｜ 所持：0マイル</p>
+        
+        <!-- 入手ルート別フィルタータブ -->
+        <div class="dex-region-tabs" id="horse-tabs">
+          <button class="dex-tab-btn active" onclick="switchHorseTab('all', this)">すべて(50)</button>
+          <button class="dex-tab-btn" onclick="switchHorseTab('shop', this)">🛒 購入(20)</button>
+          <button class="dex-tab-btn" onclick="switchHorseTab('achieve', this)">🏆 実績(15)</button>
+          <button class="dex-tab-btn" onclick="switchHorseTab('daily', this)">🎁 お宝(15)</button>
+        </div>
+
+        <div class="dex-spot-grid" id="horse-grid" style="overflow-y:auto; margin-top:8px; padding-right:2px;"></div>
+      </div>
+    </div>
+
+    <!-- モーダル⑤：名馬ぬいぐるみ詳細（G1戦績・勝利年・エピソード） -->
+    <div class="modal-backdrop hidden" id="modal-horse-detail" style="z-index: 45;">
+      <div class="modal-card detail-card">
+        <div class="modal-head">
+          <span class="badge location" id="horse-detail-g1" style="background:#8A4B08; color:#FFE8A3;">🏆 G1 7勝</span>
+          <button class="small-btn" onclick="closeModal('modal-horse-detail')">一覧へ戻る</button>
+        </div>
+        <div class="detail-img-box" style="aspect-ratio: 1 / 1; max-height: 210px; margin: 8px auto; background:#FFF;">
+          <img id="horse-detail-img" src="" alt="" style="object-fit:contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span style="display:none; font-size:4.5rem;">🐎</span>
+        </div>
+        <h3 class="detail-title" id="horse-detail-name" style="text-align:center;">名馬タイトル</h3>
+        <div style="font-size:0.78rem; font-weight:bold; color:#B85D3B; background:#FFF8EB; border:1px solid #E5B84B; border-radius:8px; padding:6px 10px; margin-bottom:8px;" id="horse-detail-races">
+          主な勝ち鞍
+        </div>
+        <div class="detail-trivia" id="horse-detail-desc">エピソード解説</div>
+      </div>
+    </div>
+
+
+  </div>
+
+      <!-- モーダル⑥：名馬ぬいぐるみ獲得・豪華お祝いポップアップ -->
+    <div class="modal-backdrop hidden" id="modal-horse-get" style="z-index: 50;">
+      <div class="modal-card celebrate-card" style="text-align:center; border:3px solid var(--gold-border);">
+        <div class="celebrate-ribbon" id="get-horse-reason">🎊 実績達成おめでとう！ 🎊</div>
+        <div class="celebrate-img-wrap">
+          <img id="get-horse-img" src="" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span style="display:none; font-size:4.5rem;">🐎</span>
+        </div>
+        <div style="font-size:0.8rem; font-weight:bold; color:#D96B27;" id="get-horse-g1">🏆 G1 7勝</div>
+        <h3 style="font-size:1.3rem; color:#3B332B; margin:4px 0 8px;" id="get-horse-name">名馬タイトル</h3>
+        <p style="font-size:0.82rem; color:#5C5248; line-height:1.45; margin-bottom:12px;" id="get-horse-desc">解説文</p>
+        <button class="choice-btn" style="justify-content:center; background:linear-gradient(90deg, #E68A2E, #D96B27);" onclick="closeHorseGetModal()">
+          ✨ ぬいぐるみ館に飾る！
+        </button>
+      </div>
+    </div>
+
+    <!-- モーダル⑦：セーブデータ引継ぎ（書き出し＆読み込み） -->
+    <div class="modal-backdrop hidden" id="modal-backup" style="z-index: 50;">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>💾 セーブデータの引継ぎ</h3>
+          <button class="small-btn" onclick="closeModal('modal-backup')">閉じる</button>
+        </div>
+        <p class="modal-sub">機種変更やデータ保護のため、現在の進行状況を文字列でコピーして保存・復元できます。</p>
+        <textarea id="backup-code-box" rows="5" style="width:100%; border:1.5px solid #D8CFC0; border-radius:8px; padding:8px; font-size:0.75rem; background:#FFF; margin-bottom:8px;" placeholder="ここに引継ぎコードが表示されます"></textarea>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="choice-btn" style="justify-content:center; font-size:0.82rem; padding:10px;" onclick="copyBackupCode()">📋 コードをコピー</button>
+          <button class="choice-btn" style="justify-content:center; font-size:0.82rem; padding:10px; background:#D98A7C;" onclick="restoreBackupCode()">📥 コードから復元</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+      <!-- モーダル⑧：相棒の突然！難読漢字クイズ（オマケ要素） -->
+    <div class="modal-backdrop hidden" id="modal-partner-quiz" style="z-index: 48;">
+      <div class="modal-card" style="text-align:center; border:2px solid var(--gold-border);">
+        <div class="modal-head">
+          <span class="badge location" id="pq-level" style="background:#8A4B08; color:#FFE8A3;">漢検準1級</span>
+          <button class="small-btn" onclick="closeModal('modal-partner-quiz')">あとで</button>
+        </div>
+        <p style="font-size:0.82rem; color:#6E6254; margin:4px 0;">🐦 旅の相棒「ねぇねぇ、この漢字ってなんて読むの？」</p>
+        <div style="font-size:2.6rem; font-weight:bold; color:#3B332B; margin:10px 0; letter-spacing:3px;" id="pq-word">
+          躊躇う
+        </div>
+        <div id="pq-choices" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;"></div>
+                <div id="pq-result" class="hidden" style="background:#FFF8EB; border:1px solid #E5B84B; border-radius:10px; padding:10px; font-size:0.85rem; color:#3B332B; line-height:1.45;"></div>
+      </div>
+    </div>
+
+    <!-- モーダル⑨：初クリア時「旅の思い出写真」ゲット演出 -->
+    <div class="modal-backdrop hidden" id="modal-spot-get" style="z-index: 49;">
+      <div class="modal-card celebrate-card" style="text-align:center; border:3px solid var(--gold-border);">
+        <div class="celebrate-ribbon">📸 新しい旅の思い出を図鑑に登録！</div>
+        <div style="font-size:0.78rem; font-weight:bold; color:#6F8F72; margin-bottom:6px;" id="get-spot-pref">📍 北海道</div>
+        <div class="detail-img-box" style="margin: 0 auto 8px; max-height: 195px; border:2px solid #E5D9C3; box-shadow:0 4px 12px rgba(0,0,0,0.12);" id="get-spot-img-box"></div>
+        <h3 style="font-size:1.15rem; color:#3B332B; margin:4px 0 6px;" id="get-spot-title">名所タイトル</h3>
+        <div class="detail-trivia" style="text-align:left; max-height:110px; margin-bottom:10px;" id="get-spot-trivia">解説文</div>
+        <button class="choice-btn" style="justify-content:center; background:linear-gradient(90deg, #6F8F72, #5A7A5D);" onclick="closeSpotGetModal()">
+          📖 手帳にしまう！
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+
+
+  <script src="sound_engine.js"></script>
+  <script src="travel_data.js"></script>
+  <script src="puzzle_calcudoku.js"></script>
+  <script src="puzzle_sort.js"></script>
+  <script src="puzzle_picross.js"></script>
+    <script src="puzzle_kakuro.js"></script>
+  <script src="puzzle_sudoku.js"></script>
+  <script src="puzzle_kanji.js"></script>
+
+  <script src="app.js"></script>
+
+</body>
+</html>

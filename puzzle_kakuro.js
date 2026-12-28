@@ -1,0 +1,238 @@
+const KakuroEngine = {
+  size: 4,
+  grid: [],
+  userGrid: [],
+  clues: {},
+  selectedCell: null,
+  onWinCallback: null,
+
+  // Lv.1〜9用：サクッと解ける優しい入門レイアウト（4×4）
+  layouts4: [
+    [
+      "####",
+      "#..#",
+      "#...",
+      "##.."
+    ],
+    [
+      "####",
+      "##..",
+      "#...",
+      "#..#"
+    ]
+  ],
+
+  // Lv.10〜・特別難問用：本格レイアウト（6×6）
+  layouts6: [
+    [
+      "######",
+      "###..#",
+      "#....#",
+      "#...##",
+      "##...#",
+      "###..#"
+    ],
+    [
+      "######",
+      "#..###",
+      "#....#",
+      "##...#",
+      "#....#",
+      "###..#"
+    ]
+  ],
+
+  generate(boardSize = 4, onWin = null) {
+    this.size = (boardSize >= 6) ? 6 : 4;
+    this.onWinCallback = onWin;
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      if (this.tryBuildBoard() && this.isLogicallySolvable()) {
+        this.initUserGrid();
+        return;
+      }
+    }
+    this.initUserGrid();
+  },
+
+  tryBuildBoard() {
+    const list = (this.size === 6) ? this.layouts6 : this.layouts4;
+    const tpl = list.at(Math.floor(Math.random() * list.length));
+    this.grid = tpl.map(row => row.split("").map(ch => (ch === "#" ? null : 0)));
+    this.clues = {};
+
+    if (!this.fillNumbers(1, 1)) return false;
+    this.computeClues();
+    return true;
+  },
+
+  fillNumbers(r, c) {
+    const N = this.size;
+    if (r >= N) return true;
+    const nextR = c + 1 < N ? r : r + 1;
+    const nextC = c + 1 < N ? c + 1 : 1;
+
+    if (this.grid[r][c] === null) return this.fillNumbers(nextR, nextC);
+
+    const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+    for (const num of nums) {
+      if (this.canPlace(r, c, num)) {
+        this.grid[r][c] = num;
+        if (this.fillNumbers(nextR, nextC)) return true;
+        this.grid[r][c] = 0;
+      }
+    }
+    return false;
+  },
+
+  canPlace(r, c, num) {
+    for (let cc = c - 1; cc >= 1 && this.grid[r][cc] !== null; cc--) {
+      if (this.grid[r][cc] === num) return false;
+    }
+    for (let rr = r - 1; rr >= 1 && this.grid[rr][c] !== null; rr--) {
+      if (this.grid[rr][c] === num) return false;
+    }
+    return true;
+  },
+
+  getRunCells(r, c, dr, dc) {
+    const cells = [];
+    let sr = r, sc = c;
+    while (sr < this.size && sc < this.size && this.grid[sr][sc] !== null) {
+      cells.push({ r: sr, c: sc });
+      sr += dr;
+      sc += dc;
+    }
+    return cells;
+  },
+
+  computeClues() {
+    const N = this.size;
+    this.clues = {};
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        if (this.grid[r][c] !== null) continue;
+        let right = 0, down = 0;
+        if (c + 1 < N && this.grid[r][c + 1] !== null) {
+          for (let cc = c + 1; cc < N && this.grid[r][cc] !== null; cc++) right += this.grid[r][cc];
+        }
+        if (r + 1 < N && this.grid[r + 1][c] !== null) {
+          for (let rr = r + 1; rr < N && this.grid[rr][c] !== null; rr++) down += this.grid[rr][c];
+        }
+        if (right > 0 || down > 0) this.clues[`${r},${c}`] = { right, down };
+      }
+    }
+  },
+  isLogicallySolvable() {
+    const N = this.size;
+    const cands = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (_, c) => (this.grid[r][c] === null ? null : new Set([1,2,3,4,5,6,7,8,9])))
+    );
+    const runs = [];
+    for (const key of Object.keys(this.clues)) {
+      const [r, c] = key.split(",").map(Number);
+      const cl = this.clues[key];
+      if (cl.right > 0) runs.push({ sum: cl.right, cells: this.getRunCells(r, c + 1, 0, 1) });
+      if (cl.down > 0) runs.push({ sum: cl.down, cells: this.getRunCells(r + 1, c, 1, 0) });
+    }
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const run of runs) {
+        const len = run.cells.length;
+        const allowed = Array.from({ length: len }, () => new Set());
+        const search = (idx, rem, used) => {
+          if (idx === len) {
+            if (rem === 0) used.forEach((v, i) => allowed[i].add(v));
+            return;
+          }
+          const pos = run.cells[idx];
+          for (const v of cands[pos.r][pos.c]) {
+            if (v <= rem && !used.includes(v)) {
+              used.push(v);
+              search(idx + 1, rem - v, used);
+              used.pop();
+            }
+          }
+        };
+        search(0, run.sum, []);
+        run.cells.forEach((pos, i) => {
+          const cur = cands[pos.r][pos.c];
+          for (const v of [...cur]) {
+            if (!allowed[i].has(v)) {
+              cur.delete(v);
+              changed = true;
+            }
+          }
+        });
+      }
+    }
+    return cands.every(row => row.every(s => s === null || s.size === 1));
+  },
+
+  initUserGrid() {
+    const N = this.size;
+    this.userGrid = Array.from({ length: N }, (_, r) =>
+      Array.from({ length: N }, (_, c) => (this.grid[r][c] === null ? null : 0))
+    );
+    this.selectedCell = null;
+    for (let r = 1; r < N && !this.selectedCell; r++) {
+      for (let c = 1; c < N; c++) {
+        if (this.grid[r][c] !== null) { this.selectedCell = { r, c }; break; }
+      }
+    }
+  },
+
+  render(boardEl) {
+    boardEl.innerHTML = "";
+    const N = this.size;
+    boardEl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+    boardEl.style.gridTemplateRows = `repeat(${N}, 1fr)`;
+
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const cell = document.createElement("div");
+        if (this.grid[r][c] === null) {
+          cell.className = "kak-black";
+          const cl = this.clues[`${r},${c}`];
+          if (cl) {
+            cell.classList.add("has-clue");
+            if (cl.right > 0) {
+              const s = document.createElement("span");
+              s.className = "clue-right";
+              s.textContent = cl.right;
+              cell.appendChild(s);
+            }
+            if (cl.down > 0) {
+              const s = document.createElement("span");
+              s.className = "clue-down";
+              s.textContent = cl.down;
+              cell.appendChild(s);
+            }
+          }
+        } else {
+          cell.className = "kak-cell";
+          if (this.selectedCell && this.selectedCell.r === r && this.selectedCell.c === c) {
+            cell.classList.add("selected");
+          }
+          if (this.userGrid[r][c] > 0) cell.textContent = this.userGrid[r][c];
+          cell.onclick = () => {
+            this.selectedCell = { r, c };
+            this.render(boardEl);
+          };
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+  },
+
+  checkWin() {
+    for (let r = 1; r < this.size; r++) {
+      for (let c = 1; c < this.size; c++) {
+        if (this.grid[r][c] !== null && this.userGrid[r][c] !== this.grid[r][c]) return false;
+      }
+    }
+    return true;
+  }
+};
