@@ -1,0 +1,9 @@
+{
+  "name": "旅するパズル手帳",
+  "short_name": "パズル手帳",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#F9F6F0",
+  "theme_color": "#191C22"
+}
