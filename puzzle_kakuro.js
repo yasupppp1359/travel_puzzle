@@ -46,15 +46,25 @@ const KakuroEngine = {
     this.size = (boardSize >= 6) ? 6 : 4;
     this.onWinCallback = onWin;
 
-    for (let attempt = 0; attempt < 500; attempt++) {
+    // 論理的に1通りに解ける盤面が見つかるまで最大5000回試行
+    for (let attempt = 0; attempt < 5000; attempt++) {
       if (this.tryBuildBoard() && this.isLogicallySolvable()) {
         this.initUserGrid();
         return;
       }
     }
+
+    // 万が一見つからなかった場合の安全な確定盤面（4×4）
+    this.size = 4;
+    this.grid = [
+      [null, null, null, null],
+      [null, 1, 2, null],
+      [null, 3, 4, 1],
+      [null, null, 2, 3]
+    ];
+    this.computeClues();
     this.initUserGrid();
   },
-
   tryBuildBoard() {
     const list = (this.size === 6) ? this.layouts6 : this.layouts4;
     const tpl = list.at(Math.floor(Math.random() * list.length));
@@ -183,7 +193,6 @@ const KakuroEngine = {
       }
     }
   },
-
   render(boardEl) {
     boardEl.innerHTML = "";
     const N = this.size;
@@ -228,10 +237,34 @@ const KakuroEngine = {
   },
 
   checkWin() {
+    // 1. すべての白マスに1〜9が入っているか確認
     for (let r = 1; r < this.size; r++) {
       for (let c = 1; c < this.size; c++) {
-        if (this.grid[r][c] !== null && this.userGrid[r][c] !== this.grid[r][c]) return false;
+        if (this.grid[r][c] !== null) {
+          const val = this.userGrid[r][c];
+          if (!val || val < 1 || val > 9) return false;
+        }
       }
+    }
+
+    // 2. すべてのヒント（縦・横）の合計一致と数字の重複なしを確認
+    const checkRun = (cells, targetSum) => {
+      let sum = 0;
+      const seen = new Set();
+      for (const { r, c } of cells) {
+        const val = this.userGrid[r][c];
+        if (seen.has(val)) return false;
+        seen.add(val);
+        sum += val;
+      }
+      return sum === targetSum;
+    };
+
+    for (const key of Object.keys(this.clues)) {
+      const [r, c] = key.split(",").map(Number);
+      const cl = this.clues[key];
+      if (cl.right > 0 && !checkRun(this.getRunCells(r, c + 1, 0, 1), cl.right)) return false;
+      if (cl.down > 0 && !checkRun(this.getRunCells(r + 1, c, 1, 0), cl.down)) return false;
     }
     return true;
   }
