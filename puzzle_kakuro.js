@@ -6,7 +6,7 @@ const KakuroEngine = {
   selectedCell: null,
   onWinCallback: null,
 
-  // Lv.1〜9用：サクッと解ける優しい入門レイアウト（4×4）
+  // 4×4：サクッと解ける優しいレイアウト
   layouts4: [
     [
       "####",
@@ -22,23 +22,23 @@ const KakuroEngine = {
     ]
   ],
 
-  // Lv.10〜・特別難問用：本格レイアウト（6×6）
+  // 6×6（難問用）：4〜5マス連続を減らし、2〜3マス中心で解きやすくしたレイアウト
   layouts6: [
     [
       "######",
-      "###..#",
-      "#....#",
+      "##..##",
       "#...##",
+      "#..#..",
       "##...#",
       "###..#"
     ],
     [
       "######",
       "#..###",
-      "#....#",
-      "##...#",
-      "#....#",
-      "###..#"
+      "#...##",
+      "##..##",
+      "#...##",
+      "##..##"
     ]
   ],
 
@@ -46,9 +46,9 @@ const KakuroEngine = {
     this.size = (boardSize >= 6) ? 6 : 4;
     this.onWinCallback = onWin;
 
-    // 論理的に1通りに解ける盤面が見つかるまで最大5000回試行
-    for (let attempt = 0; attempt < 5000; attempt++) {
-      if (this.tryBuildBoard() && this.isLogicallySolvable()) {
+    // 論理的に1通りに解ける かつ 突破口になる「優しいヒント」を含む盤面を探索
+    for (let attempt = 0; attempt < 6000; attempt++) {
+      if (this.tryBuildBoard() && this.hasEasyClues() && this.isLogicallySolvable()) {
         this.initUserGrid();
         return;
       }
@@ -65,6 +65,28 @@ const KakuroEngine = {
     this.computeClues();
     this.initUserGrid();
   },
+
+  // 初心者でも突破口を見つけやすい「組み合わせが極端に少ないヒント」が一定数あるか確認
+  hasEasyClues() {
+    const easy2 = new Set([3, 4, 5, 15, 16, 17]);
+    const easy3 = new Set([6, 7, 8, 22, 23, 24]);
+    let easyCount = 0;
+
+    for (const key of Object.keys(this.clues)) {
+      const [r, c] = key.split(",").map(Number);
+      const cl = this.clues[key];
+      if (cl.right > 0) {
+        const len = this.getRunCells(r, c + 1, 0, 1).length;
+        if ((len === 2 && easy2.has(cl.right)) || (len === 3 && easy3.has(cl.right))) easyCount++;
+      }
+      if (cl.down > 0) {
+        const len = this.getRunCells(r + 1, c, 1, 0).length;
+        if ((len === 2 && easy2.has(cl.down)) || (len === 3 && easy3.has(cl.down))) easyCount++;
+      }
+    }
+    return easyCount >= (this.size === 6 ? 3 : 2);
+  },
+
   tryBuildBoard() {
     const list = (this.size === 6) ? this.layouts6 : this.layouts4;
     const tpl = list.at(Math.floor(Math.random() * list.length));
