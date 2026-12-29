@@ -1365,9 +1365,11 @@ body {
 }
 
 /* カラーソート表示中は熟語メモを隠す */
-.puzzle-overlay:has(#sort-board:not(.hidden)) #kanji-meaning-box {
+./* カラーソート非表示中は手数バーも隠す */
+.puzzle-overlay:has(#sort-board.hidden) #colorsort-toolbar {
   display: none !important;
 }
+
 
 /* 漢字パズル表示中はカラーソートバーを隠す */
 .puzzle-overlay:has(#kanji-board:not(.hidden)) #colorsort-toolbar {

@@ -423,25 +423,15 @@ const KanjiEngine = {
     return true;
   },
 
-  renderMeanings(controlsEl) {
+    renderMeanings(controlsEl) {
     if (document.getElementById("kanji-meaning-box")) return;
     const items = this.currentWords.filter(w => this.meanings && this.meanings[w]);
     const box = document.createElement("div");
     box.id = "kanji-meaning-box";
-    box.style.margin = "10px auto 0";
-    box.style.padding = "10px 12px";
-    box.style.background = "#FFFDF9";
-    box.style.border = "1.5px solid #C8B9A6";
-    box.style.borderRadius = "8px";
-    box.style.textAlign = "left";
-    box.style.fontSize = "0.85rem";
-    box.style.lineHeight = "1.45";
-    box.style.color = "#3E362E";
+    box.style.cssText = "margin:8px auto 0;padding:8px 12px;background:#FFFDF9;border:1.5px solid #C8B9A6;border-radius:8px;text-align:left;font-size:0.82rem;line-height:1.4;color:#3E362E;";
 
     const title = document.createElement("div");
-    title.style.fontWeight = "bold";
-    title.style.marginBottom = "4px";
-    title.style.color = "#B85D19";
+    title.style.cssText = "font-weight:bold;margin-bottom:3px;color:#B85D19;";
     title.textContent = "📖 今回の熟語メモ";
     box.appendChild(title);
 
@@ -452,13 +442,21 @@ const KanjiEngine = {
     } else {
       items.forEach(w => {
         const row = document.createElement("div");
-        row.style.marginBottom = "4px";
+        row.style.marginBottom = "3px";
         row.innerHTML = `<strong>【${w}】</strong> ${this.meanings[w]}`;
         box.appendChild(row);
       });
     }
+
     if (controlsEl && controlsEl.parentNode) {
       controlsEl.parentNode.insertBefore(box, controlsEl.nextSibling);
+    }
+
+    // 次の問題や別パズルに切り替わって盤面が書き換わったら自動でメモを消す
+    const board = document.getElementById("calc-board");
+    if (board) {
+      const obs = new MutationObserver(() => { box.remove(); obs.disconnect(); });
+      obs.observe(board, { childList: true });
     }
   }
 };
