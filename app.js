@@ -2,16 +2,16 @@ let saveData = {
   currentSpotId: "hokkaido_1",
   miles: 0,
   spotClears: {},
+  favoriteSpots: [],
   ownedHorses: [],
   treasureSpots: [],
   freeCalcLv: 1,
   freeSortLv: 1,
-    freePicLv: 1,
+  freePicLv: 1,
   freeKakLv: 1,
   freeSudLv: 1,
   freeKanLv: 1
 };
-
 
 let currentPlayMode = "story";
 let currentActivePuzzleType = "calc";
@@ -682,6 +682,7 @@ let selectedDexRegion = "北海道";
 
 
 function renderDexList() {
+  if (!saveData.favoriteSpots) saveData.favoriteSpots = [];
   const counts = Object.values(saveData.spotClears);
   const totalCleared = counts.filter(c => c > 0).length;
   const bronze = counts.filter(c => c === 2).length;
@@ -689,16 +690,20 @@ function renderDexList() {
   const gold = counts.filter(c => c >= 5).length;
 
   document.getElementById("dex-progress-text").innerHTML =
-    `収集：<strong>${totalCleared}/${TRAVEL_SPOTS.length}</strong> ｜ 🥇${gold} 🥈${silver} 🥉${bronze}`;
+    `収集：<strong>${totalCleared}/${TRAVEL_SPOTS.length}</strong> ｜ ❤️${saveData.favoriteSpots.length} ｜ 🥇${gold} 🥈${silver} 🥉${bronze}`;
 
-  const regions = ["北海道", "東北", "関東", "中部", "近畿", "中国", "四国", "九州沖縄", "海外遺産"];
+  const regions = ["お気に入り", "北海道", "東北", "関東", "中部", "近畿", "中国", "四国", "九州沖縄", "海外遺産"];
   const tabBox = document.getElementById("dex-region-tabs");
   tabBox.innerHTML = "";
 
   regions.forEach(reg => {
     const btn = document.createElement("button");
     btn.className = `dex-tab-btn ${selectedDexRegion === reg ? "active" : ""}`;
-    btn.textContent = reg === "九州沖縄" ? "九州・沖縄" : reg;
+    if (reg === "お気に入り") {
+      btn.textContent = `❤️ 行きたい(${saveData.favoriteSpots.length})`;
+    } else {
+      btn.textContent = reg === "九州沖縄" ? "九州・沖縄" : reg;
+    }
     btn.onclick = () => {
       selectedDexRegion = reg;
       renderDexList();
@@ -709,13 +714,22 @@ function renderDexList() {
   renderDexPrefGroups();
 }
 
+
 function renderDexPrefGroups() {
   const container = document.getElementById("dex-list");
   container.innerHTML = "";
+  const favSet = new Set(saveData.favoriteSpots || []);
 
-  const spotsInReg = TRAVEL_SPOTS.filter(s => s.region === selectedDexRegion);
+  const spotsInReg = selectedDexRegion === "お気に入り"
+    ? TRAVEL_SPOTS.filter(s => favSet.has(s.id))
+    : TRAVEL_SPOTS.filter(s => s.region === selectedDexRegion);
+
+  if (spotsInReg.length === 0 && selectedDexRegion === "お気に入り") {
+    container.innerHTML = `<div class="list-item" style="text-align:center; padding:20px;"><p>まだ「行きたいリスト」に登録された場所がありません。<br>図鑑の名所を開いて「🤍 行きたいリストに登録」を押すとここに集まります♪</p></div>`;
+    return;
+  }
+
   const prefs = [...new Set(spotsInReg.map(s => s.pref))];
-
   prefs.forEach(prefName => {
     const prefSpots = spotsInReg.filter(s => s.pref === prefName);
     const clearedNum = prefSpots.filter(s => (saveData.spotClears[s.id] || 0) > 0).length;
@@ -734,20 +748,21 @@ function renderDexPrefGroups() {
     prefSpots.forEach(spot => {
       const clearCount = saveData.spotClears[spot.id] || 0;
       const isUnlocked = clearCount > 0;
+      const isFav = favSet.has(spot.id);
       const card = document.createElement("div");
       card.className = `dex-card ${isUnlocked ? "" : "locked"}`;
 
-      // クリア回数に応じたメダル判定（2回:銅, 3〜4回:銀, 5回以上:金）
       let medalHtml = "";
       if (clearCount >= 5) medalHtml = `<span class="medal-badge">🥇</span>`;
       else if (clearCount >= 3) medalHtml = `<span class="medal-badge">🥈</span>`;
       else if (clearCount === 2) medalHtml = `<span class="medal-badge">🥉</span>`;
+      const favHtml = isFav ? `<span class="fav-badge">❤️</span>` : "";
 
-            card.innerHTML = `
+      card.innerHTML = `
         <div class="dex-thumb">
           <img src="images/dex_${spot.id}.jpg" alt="" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src='images/dex_${spot.id}.png';}else{this.style.display='none';this.nextElementSibling.style.display='inline';}">
           <span style="display:none;">🗻</span>
-          ${medalHtml}
+          ${favHtml}${medalHtml}
         </div>
         <div class="dex-card-name">${isUnlocked ? spot.itemName : "？？？<br><span style='color:#D96B27;font-size:0.6rem;'>▶ 出発する</span>"}</div>
       `;
@@ -762,14 +777,10 @@ function renderDexPrefGroups() {
               alert("海外への渡航費（500マイル）が足りません！日本国内の旅やフリーパズルで貯めよう♪");
               return;
             }
-            if (!confirm(`✈️ 渡航費 500マイルを使って「${spot.pref}（${spot.spotName}）」へ出発しますか？`)) {
-              return;
-            }
+            if (!confirm(`✈️ 渡航費 500マイルを使って「${spot.pref}（${spot.spotName}）」へ出発しますか？`)) return;
             saveData.miles -= 500;
           } else {
-            if (!confirm(`📍 「${spot.pref}（${spot.spotName}）」へ出発しますか？`)) {
-              return;
-            }
+            if (!confirm(`📍 「${spot.pref}（${spot.spotName}）」へ出発しますか？`)) return;
           }
           saveData.currentSpotId = spot.id;
           saveGame();
@@ -778,24 +789,67 @@ function renderDexPrefGroups() {
         };
       }
       grid.appendChild(card);
-
     });
-
     container.appendChild(groupDiv);
   });
+}
+function toggleSpotFavorite(spotId) {
+  if (!saveData.favoriteSpots) saveData.favoriteSpots = [];
+  const idx = saveData.favoriteSpots.indexOf(spotId);
+  if (idx >= 0) {
+    saveData.favoriteSpots.splice(idx, 1);
+  } else {
+    saveData.favoriteSpots.push(spotId);
+    if (typeof SoundEngine !== "undefined") SoundEngine.playPop();
+  }
+  saveGame();
+  const spot = TRAVEL_SPOTS.find(s => s.id === spotId);
+  if (spot) openDexDetail(spot);
+  renderDexList();
 }
 
 function openDexDetail(spot) {
   const clearCount = saveData.spotClears[spot.id] || 0;
+  const isFav = (saveData.favoriteSpots || []).includes(spot.id);
   document.getElementById("detail-pref").textContent = `${spot.region} / ${spot.pref}（クリア：${clearCount}回）`;
   document.getElementById("detail-title").textContent = spot.itemName;
-  document.getElementById("detail-trivia").textContent = spot.trivia;
 
   const imgBox = document.getElementById("detail-img-box");
   imgBox.innerHTML = `
     <img src="images/dex_${spot.id}.jpg" alt="${spot.itemName}" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src='images/dex_${spot.id}.png';}else{this.style.display='none';this.nextElementSibling.style.display='inline';}">
     <span style="display:none;">🗻</span>
   `;
+
+  // メダル段階解放コラム（データがあれば専用文、未設定でも現地豆知識を表示）
+  const extraSilver = spot.silverTrivia || `${spot.pref}を訪れる際は、地元の郷土料理や季節ごとの祭事とあわせて巡るのがおすすめです。`;
+  const extraGold = spot.goldTrivia || `時間帯や季節によってまったく違う表情を見せる名所です。じっくり時間をとって散策してみましょう！`;
+
+  const silverBlock = clearCount >= 3
+    ? `<div class="dex-bonus-box unlocked"><strong>🥈 銀メダル解放：現地通の豆知識</strong><p>${extraSilver}</p></div>`
+    : `<div class="dex-bonus-box locked">🔒 <strong>🥈 銀メダル（3回クリア）</strong>で現地通の豆知識が解放！</div>`;
+
+  const goldBlock = clearCount >= 5
+    ? `<div class="dex-bonus-box unlocked gold"><strong>🥇 金メダル解放：旅のベストガイド</strong><p>${extraGold}</p></div>`
+    : `<div class="dex-bonus-box locked">🔒 <strong>🥇 金メダル（5回クリア）</strong>で旅のベストガイドが解放！</div>`;
+
+  document.getElementById("detail-trivia").innerHTML = `
+    <div style="margin-bottom:10px; line-height:1.65;">${spot.trivia}</div>
+    ${silverBlock}
+    ${goldBlock}
+  `;
+
+  // お気に入りボタンをタイトル下に動的挿入（重複防止）
+  let favBtn = document.getElementById("btn-toggle-fav-spot");
+  if (!favBtn) {
+    favBtn = document.createElement("button");
+    favBtn.id = "btn-toggle-fav-spot";
+    favBtn.className = "fav-toggle-btn";
+    const titleEl = document.getElementById("detail-title");
+    titleEl.parentNode.insertBefore(favBtn, titleEl.nextSibling);
+  }
+  favBtn.className = `fav-toggle-btn ${isFav ? "active" : ""}`;
+  favBtn.textContent = isFav ? "❤️ 行きたいリストに登録済み（解除する）" : "🤍 実際に行ってみたい！リストに登録";
+  favBtn.onclick = () => toggleSpotFavorite(spot.id);
 
   const btn = document.getElementById("btn-revisit-spot");
   const remain = Math.max(0, 5 - clearCount);
@@ -822,6 +876,7 @@ function openDexDetail(spot) {
 
   document.getElementById("modal-dex-detail").classList.remove("hidden");
 }
+
 
 // お助け①：1マスだけ正解を開ける（150マイル）
 function usePuzzleHint() {
@@ -1085,7 +1140,18 @@ function renderHorseGallery() {
 function openHorseDetail(horse) {
   document.getElementById("horse-detail-g1").textContent = `🏆 ${horse.g1Count}`;
   document.getElementById("horse-detail-name").textContent = `🐎 ${horse.name}`;
-  document.getElementById("horse-detail-races").textContent = `【主な勝ち鞍】${horse.races}`;
+
+  const subInfo = [
+    horse.blood ? `🧬 ${horse.blood}` : "",
+    horse.jockey ? `🏇 ${horse.jockey}` : "",
+    `🏅 【主な勝ち鞍】${horse.races}`
+  ].filter(Boolean).join("\n");
+
+  const racesEl = document.getElementById("horse-detail-races");
+  racesEl.style.whiteSpace = "pre-line";
+  racesEl.style.lineHeight = "1.45";
+  racesEl.textContent = subInfo;
+
   document.getElementById("horse-detail-desc").textContent = horse.desc;
 
   const imgEl = document.getElementById("horse-detail-img");
@@ -1095,6 +1161,7 @@ function openHorseDetail(horse) {
 
   document.getElementById("modal-horse-detail").classList.remove("hidden");
 }
+
 // ==========================================
 // 🎊 名馬ぬいぐるみ獲得・豪華お祝いポップアップ制御
 // ==========================================

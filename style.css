@@ -1192,5 +1192,85 @@ body {
   font-size: 0.62rem;
   line-height: 1.02;
 }
+/* 図鑑のお気に入り（行きたいリスト）＆メダル追加コラムデザイン */
+.fav-badge {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 0.85rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
 
+.fav-toggle-btn {
+  width: 100%;
+  background: #FFF;
+  border: 1.5px solid #D98A7C;
+  color: #B85D3B;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: bold;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.fav-toggle-btn.active {
+  background: #FCEAE8;
+  border-color: #D9534F;
+  color: #C9302C;
+}
+
+.dex-bonus-box {
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.dex-bonus-box.locked {
+  background: #F4EFE6;
+  color: #7A6E60;
+  border: 1px dashed #C5B49E;
+}
+
+.dex-bonus-box.unlocked {
+  background: #F0F6F9;
+  color: #2C4A5E;
+  border: 1.5px solid #9EC1D6;
+}
+
+.dex-bonus-box.unlocked.gold {
+  background: #FFF9E6;
+  color: #5C4314;
+  border: 1.5px solid #E5B84B;
+}
+
+.dex-bonus-box p {
+  margin-top: 4px;
+}
+
+/* 詳細モーダルの画像潰れ防止＆長文スクロール最適化 */
+.detail-img-box {
+  flex-shrink: 0;
+  max-height: 190px;
+}
+
+.detail-trivia {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+}
+
+.small-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
