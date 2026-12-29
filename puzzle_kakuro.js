@@ -5,56 +5,43 @@ const KakuroEngine = {
   clues: {},
   selectedCell: null,
   onWinCallback: null,
+  lastLayoutKey: "",
 
-  // 4×4：サクッと解ける優しいレイアウト
+  // 4×4：ビッシリ感をなくした軽快な階段・L字レイアウト（白マス4〜6個）
   layouts4: [
-    [
-      "####",
-      "#..#",
-      "#...",
-      "##.."
-    ],
-    [
-      "####",
-      "##..",
-      "#...",
-      "#..#"
-    ]
+    ["####", "#..#", "#...", "##.."],
+    ["####", "##..", "#...", "#..#"],
+    ["####", "#...", "#..#", "##.."],
+    ["####", "#..#", "#..#", "#..."]
   ],
 
-  // 6×6（難問用）：4〜5マス連続を減らし、2〜3マス中心で解きやすくしたレイアウト
+  // 6×6：階段状に黒マスを散りばめた市販風レイアウト
   layouts6: [
-    [
-      "######",
-      "##..##",
-      "#...##",
-      "#..#..",
-      "##...#",
-      "###..#"
-    ],
-    [
-      "######",
-      "#..###",
-      "#...##",
-      "##..##",
-      "#...##",
-      "##..##"
-    ]
+    ["######", "#..###", "#...##", "##...#", "###..#", "######"],
+    ["######", "#..###", "#..###", "#....#", "##...#", "######"],
+    ["######", "###..#", "##...#", "#...##", "#..###", "######"],
+    ["######", "##..##", "#...##", "##...#", "##..##", "######"]
   ],
+
+  transformLayout(tpl, mode) {
+    const N = tpl.length;
+    const inner = tpl.slice(1).map(r => r.slice(1).split(""));
+    const mat = (mode % 2 === 1) ? inner.map(r => [...r].reverse()) : inner;
+    return ["#".repeat(N), ...mat.map(r => "#" + r.join(""))];
+  },
 
   generate(boardSize = 4, onWin = null) {
     this.size = (boardSize >= 6) ? 6 : 4;
     this.onWinCallback = onWin;
 
-    // 論理的に1通りに解ける かつ 突破口になる「優しいヒント」を含む盤面を探索
-    for (let attempt = 0; attempt < 6000; attempt++) {
-      if (this.tryBuildBoard() && this.hasEasyClues() && this.isLogicallySolvable()) {
+    for (let attempt = 0; attempt < 9000; attempt++) {
+      if (this.tryBuildBoard() && this.hasInstantStart() && this.isLogicallySolvable()) {
         this.initUserGrid();
         return;
       }
     }
 
-    // 万が一見つからなかった場合の安全な確定盤面（4×4）
+    // 万が一の確定入門盤面（横3と縦4の交差で1秒で「1」がわかる盤面）
     this.size = 4;
     this.grid = [
       [null, null, null, null],
@@ -65,36 +52,54 @@ const KakuroEngine = {
     this.computeClues();
     this.initUserGrid();
   },
+  // 鍵ヒント（1通りの組み合わせ）同士が交差して「1マス目が即確定」する場所があるか判定
+  hasInstantStart() {
+    const unique2 = new Map([[3, [1, 2]], [4, [1, 3]], [16, [7, 9]], [17, [8, 9]]]);
+    const unique3 = new Map([[6, [1, 2, 3]], [7, [1, 2, 4]], [23, [6, 8, 9]], [24, [7, 8, 9]]]);
+    const cellCandidates = new Map();
 
-  // 初心者でも突破口を見つけやすい「組み合わせが極端に少ないヒント」が一定数あるか確認
-  hasEasyClues() {
-    const easy2 = new Set([3, 4, 5, 15, 16, 17]);
-    const easy3 = new Set([6, 7, 8, 22, 23, 24]);
-    let easyCount = 0;
+    const recordRun = (cells, sum) => {
+      const cand = cells.length === 2 ? unique2.get(sum) : (cells.length === 3 ? unique3.get(sum) : null);
+      if (!cand) return;
+      cells.forEach(p => {
+        const id = `${p.r},${p.c}`;
+        if (!cellCandidates.has(id)) cellCandidates.set(id, []);
+        cellCandidates.get(id).push(new Set(cand));
+      });
+    };
 
     for (const key of Object.keys(this.clues)) {
       const [r, c] = key.split(",").map(Number);
       const cl = this.clues[key];
-      if (cl.right > 0) {
-        const len = this.getRunCells(r, c + 1, 0, 1).length;
-        if ((len === 2 && easy2.has(cl.right)) || (len === 3 && easy3.has(cl.right))) easyCount++;
-      }
-      if (cl.down > 0) {
-        const len = this.getRunCells(r + 1, c, 1, 0).length;
-        if ((len === 2 && easy2.has(cl.down)) || (len === 3 && easy3.has(cl.down))) easyCount++;
+      if (cl.right > 0) recordRun(this.getRunCells(r, c + 1, 0, 1), cl.right);
+      if (cl.down > 0) recordRun(this.getRunCells(r + 1, c, 1, 0), cl.down);
+    }
+
+    // 縦と横の鍵ヒントが交差し、共通数字が「たった1つ」に絞れるマスがあれば合格！
+    for (const sets of cellCandidates.values()) {
+      if (sets.length >= 2) {
+        const common = [...sets[0]].filter(v => sets[1].has(v));
+        if (common.length === 1) return true;
       }
     }
-    return easyCount >= (this.size === 6 ? 3 : 2);
+    return false;
   },
+
 
   tryBuildBoard() {
     const list = (this.size === 6) ? this.layouts6 : this.layouts4;
-    const tpl = list.at(Math.floor(Math.random() * list.length));
+    const idx = Math.floor(Math.random() * list.length);
+    const mode = Math.floor(Math.random() * 8);
+    const key = `${this.size}-${idx}-${mode}`;
+    if (key === this.lastLayoutKey && Math.random() < 0.85) return false;
+
+    const tpl = this.transformLayout(list[idx], mode);
     this.grid = tpl.map(row => row.split("").map(ch => (ch === "#" ? null : 0)));
     this.clues = {};
 
     if (!this.fillNumbers(1, 1)) return false;
     this.computeClues();
+    this.lastLayoutKey = key;
     return true;
   },
 
@@ -192,10 +197,7 @@ const KakuroEngine = {
         run.cells.forEach((pos, i) => {
           const cur = cands[pos.r][pos.c];
           for (const v of [...cur]) {
-            if (!allowed[i].has(v)) {
-              cur.delete(v);
-              changed = true;
-            }
+            if (!allowed[i].has(v)) { cur.delete(v); changed = true; }
           }
         });
       }
@@ -203,7 +205,7 @@ const KakuroEngine = {
     return cands.every(row => row.every(s => s === null || s.size === 1));
   },
 
-    initUserGrid() {
+  initUserGrid() {
     const N = this.size;
     this.userGrid = Array.from({ length: N }, (_, r) =>
       Array.from({ length: N }, (_, c) => (this.grid[r][c] === null ? null : 0))
@@ -211,7 +213,7 @@ const KakuroEngine = {
     this.memoGrid = Array.from({ length: N }, () =>
       Array.from({ length: N }, () => new Set())
     );
-    this.trialState = Array.from({ length: N }, () => Array(N).fill(0)); // 0:通常, 1:仮置き起点, 2:仮置き中
+    this.trialState = Array.from({ length: N }, () => Array(N).fill(0));
     this.isMemoMode = false;
     this.isTrialMode = false;
     this.trialSnapshot = null;
@@ -224,7 +226,6 @@ const KakuroEngine = {
     }
     this.updateToolUI();
   },
-
   updateToolUI() {
     const memoBtn = document.getElementById("btn-kak-memo");
     const trialBtn = document.getElementById("btn-kak-trial");
@@ -237,9 +238,7 @@ const KakuroEngine = {
       trialBtn.textContent = this.isTrialMode ? "↩️ 仮置き前に戻す" : "🧪 仮置き開始";
       trialBtn.classList.toggle("trial-active", this.isTrialMode);
     }
-    if (commitBtn) {
-      commitBtn.classList.toggle("hidden", !this.isTrialMode);
-    }
+    if (commitBtn) commitBtn.classList.toggle("hidden", !this.isTrialMode);
   },
 
   toggleMemoMode() {
@@ -252,14 +251,12 @@ const KakuroEngine = {
     if (typeof SoundEngine !== "undefined") SoundEngine.playPop();
     const boardEl = document.getElementById("kak-board");
     if (!this.isTrialMode) {
-      // 現在の盤面・メモをスナップショット保存して仮置きモード開始
       this.isTrialMode = true;
       this.trialSnapshot = {
         userGrid: this.userGrid.map(row => [...row]),
         memoGrid: this.memoGrid.map(row => row.map(s => new Set(s)))
       };
     } else {
-      // 仮置き開始前の状態へ一発で巻き戻し
       if (this.trialSnapshot) {
         this.userGrid = this.trialSnapshot.userGrid.map(row => [...row]);
         this.memoGrid = this.trialSnapshot.memoGrid.map(row => row.map(s => new Set(s)));
@@ -281,38 +278,40 @@ const KakuroEngine = {
     const boardEl = document.getElementById("kak-board");
     if (boardEl) this.render(boardEl);
   },
+
   handleInput(num) {
     if (!this.selectedCell) return;
     const { r, c } = this.selectedCell;
     if (this.grid[r][c] === null) return;
 
     if (this.isMemoMode) {
-      if (num === 0) {
-        this.memoGrid[r][c].clear();
-      } else {
+      if (num === 0) this.memoGrid[r][c].clear();
+      else {
         this.userGrid[r][c] = 0;
         this.trialState[r][c] = 0;
-        if (this.memoGrid[r][c].has(num)) {
-          this.memoGrid[r][c].delete(num);
-        } else {
-          this.memoGrid[r][c].add(num);
-        }
+        if (this.memoGrid[r][c].has(num)) this.memoGrid[r][c].delete(num);
+        else this.memoGrid[r][c].add(num);
       }
       return;
     }
 
-    // 通常入力 or 仮置き入力
     this.memoGrid[r][c].clear();
     this.userGrid[r][c] = num;
-    if (num === 0) {
-      this.trialState[r][c] = 0;
-    } else if (this.isTrialMode) {
+    if (num === 0) this.trialState[r][c] = 0;
+    else if (this.isTrialMode) {
       const hasStart = this.trialState.some(row => row.includes(1));
-      this.trialState[r][c] = hasStart ? 2 : 1; // 1手目は赤オレンジ(1)、以降は青(2)
-    } else {
-      this.trialState[r][c] = 0;
-    }
+      this.trialState[r][c] = hasStart ? 2 : 1;
+    } else this.trialState[r][c] = 0;
   },
+    hasRunDuplicate(r, c, val) {
+    if (!val) return false;
+    for (let cc = c - 1; cc >= 1 && this.grid[r][cc] !== null; cc--) if (this.userGrid[r][cc] === val) return true;
+    for (let cc = c + 1; cc < this.size && this.grid[r][cc] !== null; cc++) if (this.userGrid[r][cc] === val) return true;
+    for (let rr = r - 1; rr >= 1 && this.grid[rr][c] !== null; rr--) if (this.userGrid[rr][c] === val) return true;
+    for (let rr = r + 1; rr < this.size && this.grid[rr][c] !== null; rr++) if (this.userGrid[rr][c] === val) return true;
+    return false;
+  },
+
 
   render(boardEl) {
     boardEl.innerHTML = "";
@@ -323,8 +322,9 @@ const KakuroEngine = {
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
         const cell = document.createElement("div");
-        if (this.grid[r][c] === null) {
+                if (this.grid[r][c] === null) {
           cell.className = "kak-black";
+          cell.style.position = "relative";
           const cl = this.clues[`${r},${c}`];
           if (cl) {
             cell.classList.add("has-clue");
@@ -332,26 +332,29 @@ const KakuroEngine = {
               const s = document.createElement("span");
               s.className = "clue-right";
               s.textContent = cl.right;
+              s.style.cssText = "position:absolute;top:3px;right:5px;line-height:1;font-size:0.78rem;";
               cell.appendChild(s);
             }
             if (cl.down > 0) {
               const s = document.createElement("span");
               s.className = "clue-down";
               s.textContent = cl.down;
+              s.style.cssText = "position:absolute;bottom:3px;left:5px;line-height:1;font-size:0.78rem;";
               cell.appendChild(s);
             }
           }
         } else {
+
           cell.className = "kak-cell";
-          if (this.selectedCell && this.selectedCell.r === r && this.selectedCell.c === c) {
-            cell.classList.add("selected");
-          }
+          if (this.selectedCell && this.selectedCell.r === r && this.selectedCell.c === c) cell.classList.add("selected");
           const tState = this.trialState?.[r]?.[c] || 0;
           if (tState === 1) cell.classList.add("trial-start");
           if (tState === 2) cell.classList.add("trial-step");
 
-          if (this.userGrid[r][c] > 0) {
-            cell.textContent = this.userGrid[r][c];
+          const val = this.userGrid[r][c];
+          if (val > 0) {
+            cell.textContent = val;
+            if (this.hasRunDuplicate(r, c, val)) { cell.style.color = "#D93025"; cell.style.fontWeight = "bold"; }
           } else if (this.memoGrid?.[r]?.[c]?.size > 0) {
             const mGrid = document.createElement("div");
             mGrid.className = "kak-memo-grid";
@@ -363,10 +366,7 @@ const KakuroEngine = {
             cell.appendChild(mGrid);
           }
 
-          cell.onclick = () => {
-            this.selectedCell = { r, c };
-            this.render(boardEl);
-          };
+          cell.onclick = () => { this.selectedCell = { r, c }; this.render(boardEl); };
         }
         boardEl.appendChild(cell);
       }
@@ -376,13 +376,9 @@ const KakuroEngine = {
   checkWin() {
     for (let r = 1; r < this.size; r++) {
       for (let c = 1; c < this.size; c++) {
-        if (this.grid[r][c] !== null) {
-          const val = this.userGrid[r][c];
-          if (!val || val < 1 || val > 9) return false;
-        }
+        if (this.grid[r][c] !== null && (!this.userGrid[r][c] || this.userGrid[r][c] < 1 || this.userGrid[r][c] > 9)) return false;
       }
     }
-
     const checkRun = (cells, targetSum) => {
       let sum = 0;
       const seen = new Set();
@@ -394,7 +390,6 @@ const KakuroEngine = {
       }
       return sum === targetSum;
     };
-
     for (const key of Object.keys(this.clues)) {
       const [r, c] = key.split(",").map(Number);
       const cl = this.clues[key];

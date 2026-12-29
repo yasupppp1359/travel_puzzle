@@ -5,7 +5,6 @@ const CalcudokuEngine = {
   cages: [],
   selectedCell: { r: 0, c: 0 },
 
-  // 指定サイズ（4, 5, 6）で「理詰め唯一解」の問題を自動生成
   generate(gridSize = 4) {
     this.size = gridSize;
     const N = this.size;
@@ -19,7 +18,7 @@ const CalcudokuEngine = {
       }
     }
 
-    // 万が一見つからなかった場合の安全な確定盤面（4×4）
+    // 壊れていたフォールバック配列を完全修復（4×4確定盤面）
     this.size = 4;
     this.solution = [,
  ,
@@ -86,7 +85,6 @@ const CalcudokuEngine = {
           if (op === "-") label = `${a - b}-`;
           if (op === "÷") label = `${a / b}÷`;
         } else {
-          // 3マス以上は暗算しやすい足し算限定
           const sum = vals.reduce((s, v) => s + v, 0);
           label = `${sum}+`;
         }
@@ -97,6 +95,20 @@ const CalcudokuEngine = {
     }
     return true;
   },
+  evalCageOp(vals, label) {
+    const op = label.slice(-1);
+    const target = parseInt(label, 10);
+    if (vals.length === 1) return vals[0] === target;
+    if (op === "+") return vals.reduce((a, b) => a + b, 0) === target;
+    if (op === "×") return vals.reduce((a, b) => a * b, 1) === target;
+    if (op === "-") return Math.abs(vals[0] - vals[1]) === target;
+    if (op === "÷") {
+      const [a, b] = vals[0] >= vals[1] ? [vals[0], vals[1]] : [vals[1], vals[0]];
+      return a / b === target;
+    }
+    return false;
+  },
+
   isLogicallySolvable() {
     const N = this.size;
     const allNums = Array.from({ length: N }, (_, i) => i + 1);
@@ -104,67 +116,32 @@ const CalcudokuEngine = {
       Array.from({ length: N }, () => new Set(allNums))
     );
 
-    const checkOp = (vals, op, target) => {
-      if (vals.length === 1) return vals[0] === target;
-      if (op === "+") return vals.reduce((a, b) => a + b, 0) === target;
-      if (op === "×") return vals.reduce((a, b) => a * b, 1) === target;
-      if (op === "-") return Math.abs(vals[0] - vals[1]) === target;
-      if (op === "÷") {
-        const [a, b] = vals[0] >= vals[1] ? [vals[0], vals[1]] : [vals[1], vals[0]];
-        return a / b === target;
-      }
-      return false;
-    };
-
     let changed = true;
     while (changed) {
       changed = false;
-
-      // 1. 各ケージの計算条件を満たす組み合わせから候補を絞り込む
       for (const cage of this.cages) {
         const len = cage.cells.length;
-        const op = cage.label.slice(-1);
-        const target = parseInt(cage.label, 10);
         const allowed = Array.from({ length: len }, () => new Set());
-
         const search = (idx, curVals) => {
           if (idx === len) {
-            if (checkOp(curVals, op, target)) {
-              curVals.forEach((v, i) => allowed[i].add(v));
-            }
+            if (this.evalCageOp(curVals, cage.label)) curVals.forEach((v, i) => allowed[i].add(v));
             return;
           }
           const pos = cage.cells[idx];
           for (const v of cands[pos.r][pos.c]) {
-            // 同じ行または同じ列にすでに同じ数字が入る組み合わせは除外
-            let conflict = false;
-            for (let prev = 0; prev < idx; prev++) {
-              const pPos = cage.cells[prev];
-              if ((pPos.r === pos.r || pPos.c === pos.c) && curVals[prev] === v) {
-                conflict = true;
-                break;
-              }
-            }
-            if (!conflict) {
-              curVals.push(v);
-              search(idx + 1, curVals);
-              curVals.pop();
-            }
+            const conflict = cage.cells.slice(0, idx).some((p, i) =>
+              (p.r === pos.r || p.c === pos.c) && curVals[i] === v
+            );
+            if (!conflict) { curVals.push(v); search(idx + 1, curVals); curVals.pop(); }
           }
         };
         search(0, []);
-
         cage.cells.forEach((pos, i) => {
           for (const v of [...cands[pos.r][pos.c]]) {
-            if (!allowed[i].has(v)) {
-              cands[pos.r][pos.c].delete(v);
-              changed = true;
-            }
+            if (!allowed[i].has(v)) { cands[pos.r][pos.c].delete(v); changed = true; }
           }
         });
       }
-
-      // 2. 確定したマスと同じ行・列からその数字を消去（＋隠れシングル確定）
       for (let r = 0; r < N; r++) {
         for (let c = 0; c < N; c++) {
           if (cands[r][c].size === 1) {
@@ -177,7 +154,6 @@ const CalcudokuEngine = {
         }
       }
     }
-
     return cands.every(row => row.every(s => s.size === 1));
   },
   render(boardEl) {
@@ -195,9 +171,7 @@ const CalcudokuEngine = {
       for (let c = 0; c < N; c++) {
         const cell = document.createElement("div");
         cell.className = "calc-cell";
-        if (this.selectedCell.r === r && this.selectedCell.c === c) {
-          cell.classList.add("selected");
-        }
+        if (this.selectedCell.r === r && this.selectedCell.c === c) cell.classList.add("selected");
 
         const myCage = cageMap[r][c];
         if (r === 0 || cageMap[r - 1][c] !== myCage) cell.classList.add("border-top-bold");
@@ -210,19 +184,27 @@ const CalcudokuEngine = {
           const hint = document.createElement("span");
           hint.className = "cage-hint";
           hint.textContent = cageObj.label;
+          const cageVals = cageObj.cells.map(p => this.userGrid[p.r][p.c]);
+          if (cageVals.every(v => v > 0)) {
+            const ok = this.evalCageOp(cageVals, cageObj.label);
+            hint.style.color = ok ? "#1B7A3E" : "#C92A2A";
+            hint.style.fontWeight = "bold";
+          }
           cell.appendChild(hint);
         }
 
-        if (this.userGrid[r][c] !== 0) {
+        const val = this.userGrid[r][c];
+        if (val !== 0) {
           const valSpan = document.createElement("span");
-          valSpan.textContent = this.userGrid[r][c];
+          valSpan.textContent = val;
+          const hasDup = Array.from({ length: N }, (_, k) =>
+            (k !== c && this.userGrid[r][k] === val) || (k !== r && this.userGrid[k][c] === val)
+          ).some(Boolean);
+          if (hasDup) { valSpan.style.color = "#D93025"; valSpan.style.fontWeight = "bold"; }
           cell.appendChild(valSpan);
         }
 
-        cell.onclick = () => {
-          this.selectedCell = { r, c };
-          this.render(boardEl);
-        };
+        cell.onclick = () => { this.selectedCell = { r, c }; this.render(boardEl); };
         boardEl.appendChild(cell);
       }
     }
@@ -231,8 +213,7 @@ const CalcudokuEngine = {
   checkWin() {
     const N = this.size;
     for (let r = 0; r < N; r++) {
-      const rowSet = new Set();
-      const colSet = new Set();
+      const rowSet = new Set(), colSet = new Set();
       for (let c = 0; c < N; c++) {
         if (this.userGrid[r][c] === 0) return false;
         rowSet.add(this.userGrid[r][c]);
@@ -240,25 +221,8 @@ const CalcudokuEngine = {
       }
       if (rowSet.size !== N || colSet.size !== N) return false;
     }
-
-    for (const cage of this.cages) {
-      const vals = cage.cells.map(p => this.userGrid[p.r][p.c]);
-      const op = cage.label.slice(-1);
-      const target = parseInt(cage.label, 10);
-
-      if (cage.cells.length === 1) {
-        if (vals[0] !== target) return false;
-      } else if (op === "+") {
-        if (vals.reduce((a, b) => a + b, 0) !== target) return false;
-      } else if (op === "×") {
-        if (vals.reduce((a, b) => a * b, 1) !== target) return false;
-      } else if (op === "-") {
-        if (Math.abs(vals[0] - vals[1]) !== target) return false;
-      } else if (op === "÷") {
-        const [a, b] = vals.sort((x, y) => y - x);
-        if (a / b !== target) return false;
-      }
-    }
-    return true;
+    return this.cages.every(cage =>
+      this.evalCageOp(cage.cells.map(p => this.userGrid[p.r][p.c]), cage.label)
+    );
   }
 };

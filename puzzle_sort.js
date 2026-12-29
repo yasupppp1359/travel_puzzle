@@ -3,9 +3,10 @@ const ColorSortEngine = {
   capacity: 4,
   selectedIdx: -1,
   initialState: [],
+  history: [],
+  moves: 0,
   onWinCallback: null,
 
-  // 大人パステルなご当地ドリンク色（抹茶・ラベンダー・桜・柚子・ソーダ・ほうじ茶・ぶどう）
   palette: [
     "#7FB069", // 宇治抹茶
     "#B39CD0", // 富良野ラベンダー
@@ -16,67 +17,81 @@ const ColorSortEngine = {
     "#9E7B9B"  // 巨峰ジュース
   ],
 
-  // 色数を指定して問題を自動生成（colorCount: 3〜6色 + 空ボトル2本）
   generate(colorCount = 4, onWin = null) {
     this.onWinCallback = onWin;
     this.selectedIdx = -1;
+    this.history = [];
+    this.moves = 0;
     const colors = this.palette.slice(0, colorCount);
 
-    // すでに完成した状態からシャッフル（またはランダム配置）して作成
     let pool = [];
     colors.forEach(col => {
       for (let i = 0; i < this.capacity; i++) pool.push(col);
     });
 
-    // 最初から揃いすぎないようシャッフル
-    do {
-      pool.sort(() => Math.random() - 0.5);
+    let valid = false;
+    while (!valid) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
       this.tubes = [];
       for (let i = 0; i < colorCount; i++) {
         this.tubes.push(pool.slice(i * this.capacity, (i + 1) * this.capacity));
       }
-      // 空のボトルを2本追加
-      this.tubes.push([]);
-      this.tubes.push([]);
-    } while (this.checkWin());
+      this.tubes.push([], []);
+      // すでに完成しているボトルが1本もない状態にする
+      valid = !this.tubes.some(t => t.length === this.capacity && t.every(c => c === t[0]));
+    }
 
-    // やり直し用に初期配置を保存
     this.initialState = JSON.parse(JSON.stringify(this.tubes));
   },
 
-  reset() {
+  reset(boardEl) {
     this.tubes = JSON.parse(JSON.stringify(this.initialState));
     this.selectedIdx = -1;
+    this.history = [];
+    this.moves = 0;
+    if (boardEl) this.render(boardEl);
   },
 
-  // ボトルをタップしたときの移動ロジック
+  undo(boardEl) {
+    if (this.history.length === 0) return;
+    if (typeof SoundEngine !== "undefined") SoundEngine.playTap();
+    this.tubes = this.history.pop();
+    this.moves = Math.max(0, this.moves - 1);
+    this.selectedIdx = -1;
+    if (boardEl) this.render(boardEl);
+  },
   tapTube(idx, boardEl) {
     if (this.selectedIdx === -1) {
       if (this.tubes[idx].length > 0) {
+        if (typeof SoundEngine !== "undefined") SoundEngine.playTap();
         this.selectedIdx = idx;
       }
     } else if (this.selectedIdx === idx) {
       this.selectedIdx = -1;
     } else {
-      this.pour(this.selectedIdx, idx);
+      const moved = this.pour(this.selectedIdx, idx);
+      if (moved && typeof SoundEngine !== "undefined") SoundEngine.playPop();
       this.selectedIdx = -1;
     }
     this.render(boardEl);
 
     if (this.checkWin() && this.onWinCallback) {
-      setTimeout(() => this.onWinCallback(), 200);
+      setTimeout(() => this.onWinCallback(this.moves), 200);
     }
   },
 
   pour(fromIdx, toIdx) {
     const fromTube = this.tubes[fromIdx];
     const toTube = this.tubes[toIdx];
-    if (fromTube.length === 0 || toTube.length >= this.capacity) return;
+    if (fromTube.length === 0 || toTube.length >= this.capacity) return false;
 
     const movingColor = fromTube[fromTube.length - 1];
-    if (toTube.length > 0 && toTube[toTube.length - 1] !== movingColor) return;
+    if (toTube.length > 0 && toTube[toTube.length - 1] !== movingColor) return false;
 
-    // 同じ色が連続している分だけまとめて注ぐ
+    this.history.push(JSON.parse(JSON.stringify(this.tubes)));
     while (
       fromTube.length > 0 &&
       fromTube[fromTube.length - 1] === movingColor &&
@@ -84,13 +99,14 @@ const ColorSortEngine = {
     ) {
       toTube.push(fromTube.pop());
     }
+    this.moves++;
+    return true;
   },
 
   checkWin() {
     return this.tubes.every(tube => {
       if (tube.length === 0) return true;
-      if (tube.length !== this.capacity) return false;
-      return tube.every(c => c === tube[0]);
+      return tube.length === this.capacity && tube.every(c => c === tube[0]);
     });
   },
 
@@ -98,7 +114,9 @@ const ColorSortEngine = {
     boardEl.innerHTML = "";
     this.tubes.forEach((tube, idx) => {
       const tubeEl = document.createElement("div");
+      const isComplete = tube.length === this.capacity && tube.every(c => c === tube[0]);
       tubeEl.className = `sort-tube ${this.selectedIdx === idx ? "selected" : ""}`;
+      if (isComplete) tubeEl.style.boxShadow = "0 0 0 2.5px #4CAF50";
       tube.forEach(color => {
         const layer = document.createElement("div");
         layer.className = "sort-liquid";
@@ -108,5 +126,28 @@ const ColorSortEngine = {
       tubeEl.onclick = () => this.tapTube(idx, boardEl);
       boardEl.appendChild(tubeEl);
     });
+
+    if (!boardEl.parentNode) return;
+    let bar = document.getElementById("colorsort-toolbar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "colorsort-toolbar";
+      bar.style.cssText = "display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-size:0.85rem;";
+      boardEl.parentNode.insertBefore(bar, boardEl.nextSibling);
+    }
+    bar.innerHTML = `<span>手数: <b>${this.moves}</b></span>`;
+    const undoBtn = document.createElement("button");
+    undoBtn.className = "num-btn";
+    undoBtn.style.cssText = "padding:6px 12px;font-size:0.85rem;width:auto;";
+    undoBtn.textContent = `↩ 1手戻す (${this.history.length})`;
+    undoBtn.disabled = this.history.length === 0;
+    undoBtn.onclick = () => this.undo(boardEl);
+
+    const resetBtn = document.createElement("button");
+    resetBtn.className = "num-btn clear";
+    resetBtn.style.cssText = "padding:6px 12px;font-size:0.85rem;width:auto;";
+    resetBtn.textContent = "🔄 最初から";
+    resetBtn.onclick = () => { if (typeof SoundEngine !== "undefined") SoundEngine.playTap(); this.reset(boardEl); };
+    bar.append(undoBtn, resetBtn);
   }
 };

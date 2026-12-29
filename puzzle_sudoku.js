@@ -20,18 +20,14 @@ const SudokuEngine = {
 
     for (let b = 0; b < N; b += boxR) {
       const slice = board.slice(b, b + boxR).sort(() => Math.random() - 0.5);
-      for (let i = 0; i < boxR; i++) {
-        board[b + i] = slice[i];
-      }
+      for (let i = 0; i < boxR; i++) board[b + i] = slice[i];
     }
 
     for (let b = 0; b < N; b += boxC) {
       const cols = Array.from({ length: boxC }, (_, i) => b + i).sort(() => Math.random() - 0.5);
       board = board.map(row => {
         const copy = [...row];
-        for (let i = 0; i < boxC; i++) {
-          copy[b + i] = row[cols[i]];
-        }
+        for (let i = 0; i < boxC; i++) copy[b + i] = row[cols[i]];
         return copy;
       });
     }
@@ -42,38 +38,29 @@ const SudokuEngine = {
     const holes = (N === 9) ? 36 : 16;
     const coords = [];
     for (let r = 0; r < N; r++) {
-      for (let c = 0; c < N; c++) {
-        coords.push({ r, c });
-      }
+      for (let c = 0; c < N; c++) coords.push({ r, c });
     }
     coords.sort(() => Math.random() - 0.5);
 
     let removed = 0;
     let checks = 0;
     for (const { r, c } of coords) {
-      if (removed >= holes || checks > 60) break;
+      if (removed >= holes || checks > 120) break;
       const backup = this.puzzle[r][c];
       this.puzzle[r][c] = 0;
       checks++;
-      if (this.countSolutions(this.puzzle) === 1) {
-        removed++;
-      } else {
-        this.puzzle[r][c] = backup;
-      }
+      if (this.countSolutions(this.puzzle) === 1) removed++;
+      else this.puzzle[r][c] = backup;
     }
 
     this.userGrid = this.puzzle.map(r => [...r]);
     this.selectedCell = { r: 0, c: 0 };
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
-        if (this.puzzle[r][c] === 0) {
-          this.selectedCell = { r, c };
-          return;
-        }
+        if (this.puzzle[r][c] === 0) { this.selectedCell = { r, c }; return; }
       }
     }
   },
-
   countSolutions(grid) {
     const N = this.size;
     const boxR = (N === 9) ? 3 : 2;
@@ -105,22 +92,14 @@ const SudokuEngine = {
         for (let c = 0; c < N; c++) {
           if (grid[r][c] === 0) {
             const cands = [];
-            for (let v = 1; v <= N; v++) {
-              if (canPlace(r, c, v)) cands.push(v);
-            }
+            for (let v = 1; v <= N; v++) if (canPlace(r, c, v)) cands.push(v);
             if (cands.length === 0) return;
-            if (!best || cands.length < bestCands.length) {
-              best = { r, c };
-              bestCands = cands;
-            }
+            if (!best || cands.length < bestCands.length) { best = { r, c }; bestCands = cands; }
           }
         }
       }
 
-      if (!best) {
-        count++;
-        return;
-      }
+      if (!best) { count++; return; }
 
       for (const v of bestCands) {
         grid[best.r][best.c] = v;
@@ -134,6 +113,23 @@ const SudokuEngine = {
     return steps > 1500 ? 2 : count;
   },
 
+  hasDuplicate(r, c, val) {
+    if (!val) return false;
+    const N = this.size;
+    const boxR = (N === 9) ? 3 : 2;
+    const boxC = 3;
+    for (let i = 0; i < N; i++) {
+      if ((i !== c && this.userGrid[r][i] === val) || (i !== r && this.userGrid[i][c] === val)) return true;
+    }
+    const sr = Math.floor(r / boxR) * boxR;
+    const sc = Math.floor(c / boxC) * boxC;
+    for (let rr = sr; rr < sr + boxR; rr++) {
+      for (let cc = sc; cc < sc + boxC; cc++) {
+        if ((rr !== r || cc !== c) && this.userGrid[rr][cc] === val) return true;
+      }
+    }
+    return false;
+  },
   render(boardEl) {
     boardEl.innerHTML = "";
     const N = this.size;
@@ -144,14 +140,28 @@ const SudokuEngine = {
     boardEl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
     boardEl.style.gridTemplateRows = `repeat(${N}, 1fr)`;
 
+    const selR = this.selectedCell.r;
+    const selC = this.selectedCell.c;
+    const selVal = this.userGrid[selR]?.[selC] || 0;
+    const selBoxR = Math.floor(selR / boxR);
+    const selBoxC = Math.floor(selC / boxC);
+
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
         const cell = document.createElement("div");
         const isFixed = this.puzzle[r][c] !== 0;
+        const isSelected = (r === selR && c === selC);
+        const val = this.userGrid[r][c];
+
         cell.className = `calc-cell ${isFixed ? "sudoku-fixed" : "sudoku-input"}`;
         if (N === 9) cell.style.fontSize = "1.1rem";
-        if (this.selectedCell.r === r && this.selectedCell.c === c) {
+
+        if (isSelected) {
           cell.classList.add("selected");
+        } else if (selVal !== 0 && val === selVal) {
+          cell.style.backgroundColor = "#FDE8C8";
+        } else if (r === selR || c === selC || (Math.floor(r / boxR) === selBoxR && Math.floor(c / boxC) === selBoxC)) {
+          cell.style.backgroundColor = isFixed ? "#EFEBE4" : "#FAF6F0";
         }
 
         if (r % boxR === 0) cell.classList.add("border-top-bold");
@@ -159,8 +169,12 @@ const SudokuEngine = {
         if (c % boxC === 0) cell.classList.add("border-left-bold");
         if (c === N - 1) cell.classList.add("border-right-bold");
 
-        if (this.userGrid[r][c] !== 0) {
-          cell.textContent = this.userGrid[r][c];
+        if (val !== 0) {
+          cell.textContent = val;
+          if (!isFixed && this.hasDuplicate(r, c, val)) {
+            cell.style.color = "#D93025";
+            cell.style.fontWeight = "bold";
+          }
         }
 
         cell.onclick = () => {
