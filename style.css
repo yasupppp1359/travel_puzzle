@@ -1273,4 +1273,65 @@ body {
   white-space: nowrap;
   flex-shrink: 0;
 }
+/* カックロ：候補メモ＆仮置きモードデザイン */
+.kak-tools {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  margin-bottom: 6px;
+}
+
+.kak-tool-btn {
+  flex: 1;
+  background: #FFF;
+  border: 1.5px solid #C5B49E;
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 0.78rem;
+  font-weight: bold;
+  color: #4A4238;
+  cursor: pointer;
+}
+
+.kak-tool-btn.active {
+  background: #E68A2E;
+  border-color: #C76D14;
+  color: #FFF;
+}
+
+.kak-tool-btn.trial-active {
+  background: #2E6F95;
+  border-color: #1D4E6B;
+  color: #FFF;
+}
+
+/* 仮置き中の数字色分け（起点＝オレンジ、継続＝青） */
+.kak-cell.trial-start {
+  color: #D9534F;
+  background: #FFF8F0;
+}
+
+.kak-cell.trial-step {
+  color: #1E6B9B;
+}
+
+/* マス内の小さな候補メモ（3×3グリッド） */
+.kak-memo-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 2px;
+  font-size: 0.58rem;
+  line-height: 1;
+  color: #6E6254;
+  font-weight: bold;
+}
+
+.kak-memo-grid span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 

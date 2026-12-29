@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 
 <body>
@@ -237,8 +237,13 @@
         <button class="num-btn" id="btn-pic-fill" onclick="setPicrossMode(1)">■ 塗る</button>
         <button class="num-btn clear" id="btn-pic-cross" onclick="setPicrossMode(2)">× バツ印</button>
       </div>
-            <!-- カックロ盤面＆1〜9数字パッド（カックロ用） -->
+                  <!-- カックロ盤面＆メモ・仮置き・1〜9数字パッド（カックロ用） -->
       <div class="kak-board hidden" id="kak-board"></div>
+      <div class="kak-tools hidden" id="kak-tools">
+        <button class="kak-tool-btn" id="btn-kak-memo" onclick="KakuroEngine.toggleMemoMode()">📝 メモ:OFF</button>
+        <button class="kak-tool-btn" id="btn-kak-trial" onclick="KakuroEngine.toggleTrialMode()">🧪 仮置き開始</button>
+        <button class="kak-tool-btn hidden" id="btn-kak-trial-commit" style="background:#6F8F72; color:#FFF;" onclick="KakuroEngine.commitTrial()">✅ 確定</button>
+      </div>
       <div class="kak-numpad hidden" id="kak-numpad">
         <button class="num-btn" onclick="inputKakuro(1)">1</button>
         <button class="num-btn" onclick="inputKakuro(2)">2</button>
@@ -251,6 +256,7 @@
         <button class="num-btn" onclick="inputKakuro(9)">9</button>
         <button class="num-btn clear" onclick="inputKakuro(0)">消す</button>
       </div>
+
 
                         <!-- クリア後の盤面確認＆優しい完了バナー（全パズル共通） -->
       <div class="clear-banner hidden" id="puzzle-clear-banner">
@@ -448,11 +454,11 @@
   <script src="puzzle_calcudoku.js"></script>
   <script src="puzzle_sort.js"></script>
   <script src="puzzle_picross.js"></script>
-    <script src="puzzle_kakuro.js"></script>
+    <script src="puzzle_kakuro.js?=v2"></script>
   <script src="puzzle_sudoku.js"></script>
   <script src="puzzle_kanji.js"></script>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
       <!-- モーダル⑨：初心者向けパズル解き方説明書 -->
     <div class="modal-backdrop hidden" id="modal-guide" style="z-index: 60;">
       <div class="modal-card" style="height: 85vh;">

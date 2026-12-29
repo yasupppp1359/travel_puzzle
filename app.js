@@ -273,7 +273,8 @@ function switchPuzzleUI(type) {
   document.getElementById("sort-controls").classList.toggle("hidden", type !== "sort");
   document.getElementById("pic-board").classList.toggle("hidden", type !== "picross");
   document.getElementById("pic-controls").classList.toggle("hidden", type !== "picross");
-  document.getElementById("kak-board").classList.toggle("hidden", type !== "kakuro");
+    document.getElementById("kak-board").classList.toggle("hidden", type !== "kakuro");
+  document.getElementById("kak-tools").classList.toggle("hidden", type !== "kakuro");
   document.getElementById("kak-numpad").classList.toggle("hidden", type !== "kakuro");
   document.getElementById("puzzle-view").classList.remove("hidden");
 }
@@ -455,19 +456,24 @@ function inputNumber(num) {
 function inputKakuro(num) {
   if (!KakuroEngine.selectedCell) return;
   if (typeof SoundEngine !== "undefined") SoundEngine.playTap();
-  const { r, c } = KakuroEngine.selectedCell;
-  KakuroEngine.userGrid[r][c] = num;
+  KakuroEngine.handleInput(num);
   KakuroEngine.render(document.getElementById("kak-board"));
-  if (KakuroEngine.checkWin()) onPuzzleClear();
+  if (KakuroEngine.checkWin()) {
+    KakuroEngine.commitTrial();
+    onPuzzleClear();
+  }
 }
+
 
 
 function onPuzzleClear(extraTitle = "") {
   SoundEngine.playClear();
   document.getElementById("calc-numpad").classList.add("hidden");
   document.getElementById("sort-controls").classList.add("hidden");
-  document.getElementById("pic-controls").classList.add("hidden");
+    document.getElementById("pic-controls").classList.add("hidden");
+  document.getElementById("kak-tools").classList.add("hidden");
   document.getElementById("kak-numpad").classList.add("hidden");
+
 
   const isFree = currentPlayMode.startsWith("free_");
   const nextFreeBtn = document.getElementById("btn-clear-next-free");

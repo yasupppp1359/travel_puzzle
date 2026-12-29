@@ -181,18 +181,117 @@ const KakuroEngine = {
     return cands.every(row => row.every(s => s === null || s.size === 1));
   },
 
-  initUserGrid() {
+    initUserGrid() {
     const N = this.size;
     this.userGrid = Array.from({ length: N }, (_, r) =>
       Array.from({ length: N }, (_, c) => (this.grid[r][c] === null ? null : 0))
     );
+    this.memoGrid = Array.from({ length: N }, () =>
+      Array.from({ length: N }, () => new Set())
+    );
+    this.trialState = Array.from({ length: N }, () => Array(N).fill(0)); // 0:通常, 1:仮置き起点, 2:仮置き中
+    this.isMemoMode = false;
+    this.isTrialMode = false;
+    this.trialSnapshot = null;
+
     this.selectedCell = null;
     for (let r = 1; r < N && !this.selectedCell; r++) {
       for (let c = 1; c < N; c++) {
         if (this.grid[r][c] !== null) { this.selectedCell = { r, c }; break; }
       }
     }
+    this.updateToolUI();
   },
+
+  updateToolUI() {
+    const memoBtn = document.getElementById("btn-kak-memo");
+    const trialBtn = document.getElementById("btn-kak-trial");
+    const commitBtn = document.getElementById("btn-kak-trial-commit");
+    if (memoBtn) {
+      memoBtn.textContent = this.isMemoMode ? "📝 メモ:ON" : "📝 メモ:OFF";
+      memoBtn.classList.toggle("active", this.isMemoMode);
+    }
+    if (trialBtn) {
+      trialBtn.textContent = this.isTrialMode ? "↩️ 仮置き前に戻す" : "🧪 仮置き開始";
+      trialBtn.classList.toggle("trial-active", this.isTrialMode);
+    }
+    if (commitBtn) {
+      commitBtn.classList.toggle("hidden", !this.isTrialMode);
+    }
+  },
+
+  toggleMemoMode() {
+    if (typeof SoundEngine !== "undefined") SoundEngine.playTap();
+    this.isMemoMode = !this.isMemoMode;
+    this.updateToolUI();
+  },
+
+  toggleTrialMode() {
+    if (typeof SoundEngine !== "undefined") SoundEngine.playPop();
+    const boardEl = document.getElementById("kak-board");
+    if (!this.isTrialMode) {
+      // 現在の盤面・メモをスナップショット保存して仮置きモード開始
+      this.isTrialMode = true;
+      this.trialSnapshot = {
+        userGrid: this.userGrid.map(row => [...row]),
+        memoGrid: this.memoGrid.map(row => row.map(s => new Set(s)))
+      };
+    } else {
+      // 仮置き開始前の状態へ一発で巻き戻し
+      if (this.trialSnapshot) {
+        this.userGrid = this.trialSnapshot.userGrid.map(row => [...row]);
+        this.memoGrid = this.trialSnapshot.memoGrid.map(row => row.map(s => new Set(s)));
+      }
+      this.trialState = Array.from({ length: this.size }, () => Array(this.size).fill(0));
+      this.isTrialMode = false;
+      this.trialSnapshot = null;
+    }
+    this.updateToolUI();
+    if (boardEl) this.render(boardEl);
+  },
+
+  commitTrial() {
+    if (typeof SoundEngine !== "undefined") SoundEngine.playPop();
+    this.trialState = Array.from({ length: this.size }, () => Array(this.size).fill(0));
+    this.isTrialMode = false;
+    this.trialSnapshot = null;
+    this.updateToolUI();
+    const boardEl = document.getElementById("kak-board");
+    if (boardEl) this.render(boardEl);
+  },
+  handleInput(num) {
+    if (!this.selectedCell) return;
+    const { r, c } = this.selectedCell;
+    if (this.grid[r][c] === null) return;
+
+    if (this.isMemoMode) {
+      if (num === 0) {
+        this.memoGrid[r][c].clear();
+      } else {
+        this.userGrid[r][c] = 0;
+        this.trialState[r][c] = 0;
+        if (this.memoGrid[r][c].has(num)) {
+          this.memoGrid[r][c].delete(num);
+        } else {
+          this.memoGrid[r][c].add(num);
+        }
+      }
+      return;
+    }
+
+    // 通常入力 or 仮置き入力
+    this.memoGrid[r][c].clear();
+    this.userGrid[r][c] = num;
+    if (num === 0) {
+      this.trialState[r][c] = 0;
+    } else if (this.isTrialMode) {
+      const hasStart = this.trialState.some(row => row.includes(1));
+      this.trialState[r][c] = hasStart ? 2 : 1; // 1手目は赤オレンジ(1)、以降は青(2)
+    } else {
+      this.trialState[r][c] = 0;
+    }
+  },
+
   render(boardEl) {
     boardEl.innerHTML = "";
     const N = this.size;
@@ -225,7 +324,23 @@ const KakuroEngine = {
           if (this.selectedCell && this.selectedCell.r === r && this.selectedCell.c === c) {
             cell.classList.add("selected");
           }
-          if (this.userGrid[r][c] > 0) cell.textContent = this.userGrid[r][c];
+          const tState = this.trialState?.[r]?.[c] || 0;
+          if (tState === 1) cell.classList.add("trial-start");
+          if (tState === 2) cell.classList.add("trial-step");
+
+          if (this.userGrid[r][c] > 0) {
+            cell.textContent = this.userGrid[r][c];
+          } else if (this.memoGrid?.[r]?.[c]?.size > 0) {
+            const mGrid = document.createElement("div");
+            mGrid.className = "kak-memo-grid";
+            for (let n = 1; n <= 9; n++) {
+              const sp = document.createElement("span");
+              sp.textContent = this.memoGrid[r][c].has(n) ? n : "";
+              mGrid.appendChild(sp);
+            }
+            cell.appendChild(mGrid);
+          }
+
           cell.onclick = () => {
             this.selectedCell = { r, c };
             this.render(boardEl);
@@ -237,7 +352,6 @@ const KakuroEngine = {
   },
 
   checkWin() {
-    // 1. すべての白マスに1〜9が入っているか確認
     for (let r = 1; r < this.size; r++) {
       for (let c = 1; c < this.size; c++) {
         if (this.grid[r][c] !== null) {
@@ -247,7 +361,6 @@ const KakuroEngine = {
       }
     }
 
-    // 2. すべてのヒント（縦・横）の合計一致と数字の重複なしを確認
     const checkRun = (cells, targetSum) => {
       let sum = 0;
       const seen = new Set();
