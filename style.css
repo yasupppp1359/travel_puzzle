@@ -1334,4 +1334,58 @@ body {
   align-items: center;
   justify-content: center;
 }
+/* ▼ スマホ縦画面での見切れ防止＆他パズル切り替え時のゴミ残り自動非表示 */
+.game-screen {
+  height: 100dvh;
+}
+
+.puzzle-overlay {
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+.puzzle-rule {
+  margin: 4px 0 6px;
+}
+
+/* カックロ盤面（#kak-board）表示中は熟語メモとカラーソートバーを隠す */
+.puzzle-overlay:has(#kak-board:not(.hidden)) #kanji-meaning-box,
+.puzzle-overlay:has(#kak-board:not(.hidden)) #colorsort-toolbar {
+  display: none !important;
+}
+
+/* 漢字パズル以外の盤面が表示されている間は、熟語メモと手数バーを自動で隠す */
+.puzzle-overlay:has(#calc-board:not(.hidden)) #kanji-meaning-box,
+.puzzle-overlay:has(#calc-board:not(.hidden)) #colorsort-toolbar,
+.puzzle-overlay:has(#pic-board:not(.hidden)) #kanji-meaning-box,
+.puzzle-overlay:has(#pic-board:not(.hidden)) #colorsort-toolbar,
+.puzzle-overlay:has(#sudoku-board:not(.hidden)) #kanji-meaning-box,
+.puzzle-overlay:has(#sudoku-board:not(.hidden)) #colorsort-toolbar {
+  display: none !important;
+}
+
+/* カラーソート表示中は熟語メモを隠す */
+.puzzle-overlay:has(#sort-board:not(.hidden)) #kanji-meaning-box {
+  display: none !important;
+}
+
+/* 漢字パズル表示中はカラーソートバーを隠す */
+.puzzle-overlay:has(#kanji-board:not(.hidden)) #colorsort-toolbar {
+  display: none !important;
+}
+
+/* 盤面とテンキーをコンパクトに収めて下のボタン見切れを防止 */
+.calc-board, .kak-board, .pic-board {
+  max-width: min(310px, 44dvh);
+}
+
+.numpad, .kak-numpad {
+  gap: 5px;
+  padding-bottom: 4px;
+}
+
+.num-btn, .kak-numpad .num-btn {
+  padding: 9px 0;
+  font-size: 1.05rem;
+}
 
