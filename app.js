@@ -1,3 +1,4 @@
+// ▼ 1. saveData の初期値に treasureMissCount を追加
 let saveData = {
   currentSpotId: "hokkaido_1",
   miles: 0,
@@ -5,6 +6,7 @@ let saveData = {
   favoriteSpots: [],
   ownedHorses: [],
   treasureSpots: [],
+  treasureMissCount: 0, // ← 追加（新規スポット連続ハズレ回数）
   freeCalcLv: 1,
   freeSortLv: 1,
   freePicLv: 1,
@@ -12,6 +14,7 @@ let saveData = {
   freeSudLv: 1,
   freeKanLv: 1
 };
+
 
 let currentPlayMode = "story";
 let currentActivePuzzleType = "calc";
@@ -534,25 +537,38 @@ function finishAndClosePuzzle(continueNext = false) {
     return;
   }
 
+  // ▼ 2. finishAndClosePuzzle のストーリークリア部分を以下に差し替え
   document.getElementById("puzzle-view").classList.add("hidden");
 
+  // クリア記録を更新する前に当たりスポットの整合性をチェック
+  ensureTreasureSpots();
 
-    const spot = getCurrentSpot();
+  const spot = getCurrentSpot();
   const isFirstClear = !(saveData.spotClears[spot.id] > 0);
   saveData.spotClears[spot.id] = (saveData.spotClears[spot.id] || 0) + 1;
   saveData.miles += 500;
 
   const newAchieves = checkHorseAchievements(false);
-  ensureTreasureSpots();
   let foundDailyHorse = null;
-  if ((saveData.treasureSpots || []).includes(spot.id)) {
+
+  // 未踏破スポットの初クリア時のみお宝判定＆天井カウントを進める
+  if (isFirstClear) {
     const unownedDaily = HORSE_PLUSHIES.filter(
       h => h.type === "daily" && !(saveData.ownedHorses || []).includes(h.id)
     );
+
     if (unownedDaily.length > 0) {
-      foundDailyHorse = unownedDaily[Math.floor(Math.random() * unownedDaily.length)];
-      saveData.ownedHorses.push(foundDailyHorse.id);
-      rerollTreasureSpots();
+      const missCount = (saveData.treasureMissCount || 0) + 1;
+      const isTreasureHit = (saveData.treasureSpots || []).includes(spot.id) || missCount >= 20;
+
+      if (isTreasureHit) {
+        foundDailyHorse = unownedDaily[Math.floor(Math.random() * unownedDaily.length)];
+        saveData.ownedHorses.push(foundDailyHorse.id);
+        saveData.treasureMissCount = 0; // 天井カウントをリセット
+        rerollTreasureSpots();          // 新しく未踏破から30ヶ所を再抽選
+      } else {
+        saveData.treasureMissCount = missCount;
+      }
     }
   }
 
@@ -576,6 +592,7 @@ function finishAndClosePuzzle(continueNext = false) {
   } else if (popupList.length > 0) {
     queueHorseGetPopups(popupList);
   }
+
 }
 
 
@@ -1008,12 +1025,13 @@ function usePuzzleShuffle() {
 // ==========================================
 let currentHorseTab = "all";
 
-// 未踏破スポットからランダムで20ヶ所を再抽選（未踏破が20以下なら全未踏破が当たりになる）
+// ▼ 3. rerollTreasureSpots の当選枠を 20 → 30 に変更
 function rerollTreasureSpots() {
   const unvisited = TRAVEL_SPOTS.filter(s => !(saveData.spotClears[s.id] > 0));
   const shuffled = [...unvisited].sort(() => Math.random() - 0.5);
-  saveData.treasureSpots = shuffled.slice(0, 20).map(s => s.id);
+  saveData.treasureSpots = shuffled.slice(0, 30).map(s => s.id);
 }
+
 
 // 初期設定時や未踏破とのズレ補正（獲得するまで現在の20ヶ所を維持）
 function ensureTreasureSpots() {
